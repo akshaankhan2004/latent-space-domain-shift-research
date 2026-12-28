@@ -1,0 +1,22 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: backend.Dockerfile
+    ports: ["8000:8000"]
+    environment:
+      DOMAIN_SHIFT_DATA_ROOT: /workspace/data/cifar10
+      DOMAIN_SHIFT_CIFAR10C_ROOT: /workspace/data/cifar10-c
+      # The supplied checkpoint is already preserved in original_source.
+      # Replace this with /workspace/checkpoints/... when using a GitHub release.
+      DOMAIN_SHIFT_CHECKPOINT: /workspace/original_source/Research-Akshaan/Classification/weights/Resnet18_CIFAR10_88.88%.pth
+      DOMAIN_SHIFT_CHECKPOINT_URL: ${DOMAIN_SHIFT_CHECKPOINT_URL:-}
+    volumes:
+      - ./data:/workspace/data
+      - ./checkpoints:/workspace/checkpoints:ro
+      - ./results:/workspace/results:ro
+      - ./original_source:/workspace/original_source:ro
+  frontend:
+    build: ./frontend
+    ports: ["5173:80"]
+    depends_on: [backend]

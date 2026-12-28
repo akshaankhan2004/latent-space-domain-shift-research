@@ -78,6 +78,25 @@ the refactored code.
 The completed saved-weight evaluation and generated figures are documented in
 [results/README.md](results/README.md).
 
+## Local interactive research platform
+
+The interactive platform runs fully with Docker Compose using the checkpoint
+already preserved under `original_source`:
+
+```bash
+docker compose up --build
+```
+
+Open [http://localhost:5173](http://localhost:5173) for the frontend and
+[http://localhost:8000/docs](http://localhost:8000/docs) for the FastAPI
+documentation. The backend uses the existing saved-weight model and selects
+CUDA, MPS, or CPU through `--device auto` when the runtime supports it. The
+provided Docker image is CPU-only; Docker Desktop on Apple Silicon does not
+provide native MPS access to this container.
+
+To use a downloaded GitHub checkpoint instead, mount it under `checkpoints/`
+and set `DOMAIN_SHIFT_CHECKPOINT` in `.env` or the Compose environment.
+
 ## Device selection
 
 Experiments default to `--device auto`, selecting CUDA when available, then
