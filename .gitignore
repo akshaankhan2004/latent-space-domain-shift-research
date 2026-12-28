@@ -15,9 +15,12 @@ results/*
 !results/README.md
 !results/figures/
 !results/figures/*.png
+!results/experiments/
+!results/experiments/**
 !results/metrics/
 !results/metrics/*.jsonl
 !results/metrics/*.csv
+!results/metrics/*.json
 checkpoints/
 weights_for_google_drive/*.pth
 
