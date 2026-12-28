@@ -52,6 +52,8 @@ def main() -> None:
         ax.set_title(f"{noise_type}: regression error")
         ax.set_xlabel("Noise level")
         ax.set_ylabel("Mean squared error")
+        ax.set_xlim(0, 1)
+        ax.set_xticks(np.linspace(0, 1, 6))
         ax.grid(True, alpha=0.22)
         ax.legend(frameon=False)
         fig.tight_layout()

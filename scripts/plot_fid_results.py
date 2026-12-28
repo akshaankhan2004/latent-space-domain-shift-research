@@ -1,4 +1,4 @@
-"""Plot FID against accuracy and report a small held-out calibration error."""
+"""Plot FID against accuracy in the research-report style."""
 
 from __future__ import annotations
 
@@ -49,19 +49,22 @@ def main() -> None:
     summary_path.parent.mkdir(parents=True, exist_ok=True)
     summary_path.write_text(json.dumps(summary, indent=2) + "\n")
 
-    fig, ax = plt.subplots(figsize=(8, 5.2), dpi=180)
-    ax.scatter(fid[calibration], accuracy[calibration], s=55, label="Calibration levels", color="#2563eb", zorder=3)
-    ax.scatter(fid[evaluation], accuracy[evaluation], s=55, label="Held-out levels", color="#dc2626", zorder=3)
+    fig, ax = plt.subplots(figsize=(8.4, 5.4), dpi=180)
+    ax.scatter(fid, accuracy, s=58, alpha=0.82, label="Gaussian-noise data", color="#3978ad", zorder=3)
     x_line = np.linspace(fid.min(), fid.max(), 200)
-    ax.plot(x_line, model.predict(x_line[:, None]), color="#111827", linewidth=2, label="Calibration line")
-    ax.set_title("FID tracks classification accuracy under Gaussian noise", pad=12)
-    ax.set_xlabel("FID in the model's latent space (lower is closer)")
-    ax.set_ylabel("Classification accuracy")
+    ax.plot(x_line, model.predict(x_line[:, None]), color="#3978ad", linewidth=2, linestyle="--",
+            label="FID regression (degree 1)")
+    ax.set_title("FID vs Accuracy Regression", pad=12, fontsize=14)
+    ax.set_xlabel("FID")
+    ax.set_ylabel("Accuracy")
     ax.set_ylim(0, 1.02)
     ax.grid(True, alpha=0.22)
-    ax.legend(frameon=False, loc="best")
-    ax.text(0.02, 0.04, f"Held-out MAE: {mae:.3f} ({mae * 100:.1f} percentage points)\nHeld-out RMSE: {rmse:.3f}  |  R²: {r2:.3f}",
-            transform=ax.transAxes, fontsize=9, bbox={"facecolor": "white", "alpha": 0.85, "edgecolor": "#d1d5db"})
+    ax.legend(frameon=False, loc="upper right")
+    equation = f"accuracy = {model.intercept_:.3f} {model.coef_[0]:+.5f} × FID"
+    ax.text(0.03, 0.05,
+            f"{equation}\nheld-out MAE = {mae * 100:.2f}%\nheld-out R² = {r2:.3f}",
+            transform=ax.transAxes, fontsize=9.5, family="monospace",
+            bbox={"facecolor": "white", "alpha": 0.9, "edgecolor": "#cbd5e1"})
     fig.tight_layout()
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)

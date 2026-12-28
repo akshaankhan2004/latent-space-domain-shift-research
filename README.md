@@ -1,76 +1,96 @@
-# Latent-Space Domain-Shift Research
+# Estimating Model Performance under Domain Shift using Latent-Space Geometry
 
-Reproducible PyTorch code for a simple research question:
+Research code developed under the guidance of **Prof. Abhirup Ghosh, University of Birmingham**.
 
-> Can FID measured in a classifier's latent space predict how its accuracy changes under domain shift?
+This project asks whether a model's latent-space distribution shift can estimate its performance on shifted data without retraining the model.
 
-This repository evaluates the saved ResNet-18 checkpoint. It does not retrain the model.
+## Research question
 
-## Final experiment
+Can Frechet Inception Distance (FID), measured between clean and shifted penultimate-layer features, predict classification accuracy and regression error as corruption increases?
 
-The final result is intentionally narrow and easy to reproduce:
+## Methodology
 
-1. Load the saved CIFAR-10 ResNet-18 weights.
-2. Extract penultimate-layer features from the clean CIFAR-10 test set.
-3. Add Gaussian noise at 11 evenly spaced levels from 0.0 to 1.0 to the same 500-image sample.
-4. Measure classification accuracy and latent-space FID at each level.
-5. Fit a linear calibration using alternating noise levels and report error on the held-out levels.
+- Load the trained ResNet checkpoint; no model retraining is required.
+- Extract penultimate-layer features from a fixed CIFAR-10 evaluation sample.
+- Add Gaussian corruption at 11 levels from 0.0 to 1.0.
+- Compute FID against the clean feature distribution and measure accuracy.
+- Fit a degree-one FID calibration on alternating levels and evaluate it on held-out levels.
 
-The committed result is shown in one plot:
+The wider study also investigated 2NN/PHDim/PCA-style geometry, MMD, Wasserstein distance, k-nearest-neighbour distances, and regression MSE. Those are retained as experiments; FID is the final headline result because it gives the clearest relationship in the completed saved-weight evaluation.
 
-![FID versus accuracy under Gaussian noise](results/figures/fid_vs_accuracy_gaussian.png)
+## Main finding
 
-FID rises as the noise severity increases while accuracy falls. In this final run, the held-out calibration error is MAE **0.035** (3.5 percentage points), RMSE **0.042**, and R² **0.973**; the full-sweep Pearson correlation is **−0.989**. This is the most accurate/current finding supported by the final saved-weight experiment in this repository. Exact values are in [`results/metrics/fid_gaussian_summary.json`](results/metrics/fid_gaussian_summary.json), with one raw row per noise level in [`results/metrics/fid_gaussian.jsonl`](results/metrics/fid_gaussian.jsonl).
+FID increases as the input distribution moves away from the clean domain, while classification accuracy decreases. The final Gaussian sweep gives a held-out MAE of **3.52 percentage points**, RMSE **4.21 percentage points**, and R² **0.973**. The full sweep has Pearson correlation **−0.989**.
 
-This is an exploratory calibration result, not a claim that FID alone replaces labeled evaluation on every dataset or shift. The error is held out within this one Gaussian-noise sweep.
+![FID versus accuracy regression](results/figures/fid_vs_accuracy_gaussian.png)
 
-## Methods tried and archived experiments
+The figure follows the research-note format: observed points, a degree-one regression line, the fitted equation, R², and prediction error. The exact records and summary are in [`results/metrics/`](results/metrics/).
 
-The package also contains implementations of MMD, Gaussian 2-Wasserstein distance, latent-space geometry, topology-related metrics, and k-nearest-neighbor estimators. Earlier multi-metric outputs are retained under [`results/experiments/`](results/experiments/) for traceability. Their simple actual-versus-FID-predicted classification accuracy and regression MSE plots are grouped by noise type in [`results/experiments/figures/`](results/experiments/figures/). They are not presented as final findings. FID is the only headline result in this version.
+## Classification and regression outputs
 
-## Reproduce the result
+The supporting plots show actual performance and FID-based prediction against noise level from 0 to 1. Accuracy is used for classification; error means MSE for regression.
 
-The Docker image includes `gdown`, so the complete setup and run can be done in one command. It downloads the public [Google Drive weights folder](https://drive.google.com/drive/folders/1uyo9pKfZ4564fBdfSgCNUIb_l91LMmJI?usp=sharing) only when the ResNet-18 checkpoint is not already present.
+### Classification accuracy
 
-Build the CPU Docker image:
+| Noise type | Plot |
+|---|---|
+| Gaussian | ![Gaussian classification accuracy](results/experiments/figures/gaussian/accuracy.png) |
+| Uniform | ![Uniform classification accuracy](results/experiments/figures/uniform/accuracy.png) |
+| Salt and pepper | ![Salt and pepper classification accuracy](results/experiments/figures/salt_and_pepper/accuracy.png) |
+| Speckle | ![Speckle classification accuracy](results/experiments/figures/speckle/accuracy.png) |
+
+### Regression error
+
+The regression figures use the completed ResNet-18 notebook outputs supplied with the project and plot actual MSE against FID-predicted MSE for each corruption type.
+
+| Noise type | Plot |
+|---|---|
+| Gaussian | ![Gaussian regression error](results/experiments/figures/gaussian/error.png) |
+| Uniform | ![Uniform regression error](results/experiments/figures/uniform/error.png) |
+| Salt and pepper | ![Salt and pepper regression error](results/experiments/figures/salt_and_pepper/error.png) |
+| Speckle | ![Speckle regression error](results/experiments/figures/speckle/error.png) |
+
+## Reproduce the final result
+
+Build the small CPU image:
 
 ```bash
 docker build --platform linux/amd64 -t domain-shift-research:local .
 ```
 
-Run the FID-only sweep and download the weights automatically:
+Run the sweep. The command downloads the public Google Drive weights folder only when the checkpoint is missing:
 
 ```bash
 docker run --rm --platform linux/amd64 \
   -v "$PWD/data:/workspace/data" \
   -v "$PWD/results:/workspace/results" \
   -v "$PWD/original_source:/workspace/original_source" \
-  domain-shift-research:local \
-  sh -lc '\n+    checkpoint="/workspace/original_source/Resnet18_CIFAR10_88.88%.pth"\n+    if [ ! -f "$checkpoint" ]; then\n+      gdown --folder "https://drive.google.com/drive/folders/1uyo9pKfZ4564fBdfSgCNUIb_l91LMmJI?usp=sharing" -O /workspace/original_source\n+      checkpoint="$(find /workspace/original_source -name "Resnet18_CIFAR10_88.88%.pth" -print -quit)"\n+    fi\n+    test -n "$checkpoint"\n+    python scripts/run_fid_noise_experiment.py \
+  domain-shift-research:local sh -lc '
+    checkpoint="/workspace/original_source/Resnet18_CIFAR10_88.88%.pth"
+    if [ ! -f "$checkpoint" ]; then
+      gdown --folder "https://drive.google.com/drive/folders/1uyo9pKfZ4564fBdfSgCNUIb_l91LMmJI?usp=sharing" -O /workspace/original_source
+      checkpoint="$(find /workspace/original_source -name "Resnet18_CIFAR10_88.88%.pth" -print -quit)"
+    fi
+    test -n "$checkpoint"
+    python scripts/run_fid_noise_experiment.py \
       --checkpoint "$checkpoint" --data-root data/cifar10 --output-dir results/metrics \
       --result-stem fid_gaussian --noise-points 11 --noise-images 500 \
-      --batch-size 128 --workers 0 --device cpu\n+  '
+      --batch-size 128 --workers 0 --device auto
+    python scripts/plot_fid_results.py results/metrics/fid_gaussian.jsonl
+  '
 ```
 
-Generate the single plot and error summary:
-
-```bash
-docker run --rm --platform linux/amd64 \
-  -v "$PWD/results:/workspace/results" \
-  domain-shift-research:local \
-  python scripts/plot_fid_results.py results/metrics/fid_gaussian.jsonl
-```
-
-The Python code chooses CUDA, then Apple MPS, then CPU when `--device auto` is used. Docker uses CPU for portability.
+The code selects CUDA, then Apple MPS, then CPU when `--device auto` is used. Docker defaults to CPU for portability.
 
 ## Repository layout
 
 ```text
 src/domain_shift/                    Core data, model, feature, and metric code
-scripts/run_fid_noise_experiment.py  Reproducible final FID sweep
-scripts/plot_fid_results.py          One clean plot plus held-out error summary
-results/metrics/                     Committed JSONL/CSV results
-results/figures/                     The final PNG plot
+scripts/run_fid_noise_experiment.py  Final FID sweep
+scripts/plot_fid_results.py          Research-style FID regression plot
+results/metrics/                     Final JSONL, CSV, and summary
+results/figures/                     Final headline figure
+results/experiments/                 Supporting classification and regression outputs
 weights_for_google_drive/            Weight manifest; binaries stay out of Git
 tests/                               Deterministic metric tests
 ```
