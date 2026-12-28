@@ -68,6 +68,8 @@ def compute_wasserstein_distance(
     sigma2: np.ndarray,
 ) -> float:
     """Compute the 2-Wasserstein distance between Gaussian approximations."""
+    if np.array_equal(mu1, mu2) and np.array_equal(sigma1, sigma2):
+        return 0.0
     diff = mu1 - mu2
     diff_norm = np.sum(diff**2)
     sqrt_sigma1 = _matrix_square_root(sigma1)

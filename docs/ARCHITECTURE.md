@@ -15,23 +15,26 @@ src/domain_shift/
 └── utils/         # Device selection, seeds, configuration, and logging
 ```
 
-The first migrated slice is deliberately dependency-light:
+The current migrated package is deliberately dependency-light:
 
 - `metrics/distribution.py` preserves the original sample-statistics, Gaussian
   FID, RBF MMD, and Gaussian 2-Wasserstein formulas.
 - `metrics/geometry.py` preserves L2 normalization, TWO-NN, PCA dimension,
   k-NN indices, and label-overlap calculations.
-- `tests/` uses small deterministic arrays and checks identity and reference
-  behavior before larger notebook workflows are migrated.
+- `data/` contains CIFAR-10/CIFAR-10-C/artificial-noise and UTKFace adapters.
+- `models/` contains checkpoint-compatible ResNet, CNN, ANN, and age-regressor
+  definitions plus a safe loader.
+- `features/` contains batched penultimate-layer extraction and classifier
+  evaluation.
+- `estimation/` contains linear and polynomial accuracy/MSE calibration models.
+- `evaluation/` serializes JSONL and CSV result records.
+- `tests/` uses small deterministic arrays and checks metric behavior.
 
-Next extraction order:
-
-1. checkpoint-compatible ResNet10/ResNet18/CNN/ANN models and feature extraction;
-2. CIFAR-10/CIFAR-10-C data and artificial-noise loaders;
-3. Magnitude Dimension, beta-kNN, graph, and NumPy PH0 topology metrics;
-4. classification and regression estimation workflows;
-5. YAML configuration, result serialization, CLI entry points, and Docker;
-6. notebook wrappers and reproducibility documentation.
+The original notebooks remain the scientific reference for components that
+need optional dependencies or additional equivalence tests, particularly the
+large PH/ripser/GUDHI analyses and the full regression notebook sweeps. The
+committed CLI and result files document exactly which experiments have been
+rerun from the available data and checkpoints.
 
 No experiment parameter, seed, preprocessing rule, architecture, or result is
 changed by this architecture proposal.
