@@ -1,5 +1,7 @@
 # Model weights for Google Drive
 
+Public download folder: [Google Drive model weights](https://drive.google.com/drive/folders/1uyo9pKfZ4564fBdfSgCNUIb_l91LMmJI?usp=sharing)
+
 Upload this entire folder to a public Google Drive folder. Set sharing to
 **Anyone with the link — Viewer**.
 

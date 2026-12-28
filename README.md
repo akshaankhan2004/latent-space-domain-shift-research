@@ -97,6 +97,13 @@ provide native MPS access to this container.
 To use a downloaded GitHub checkpoint instead, mount it under `checkpoints/`
 and set `DOMAIN_SHIFT_CHECKPOINT` in `.env` or the Compose environment.
 
+### Download model weights
+
+The project checkpoints are available in the public [Google Drive weights
+folder](https://drive.google.com/drive/folders/1uyo9pKfZ4564fBdfSgCNUIb_l91LMmJI?usp=sharing).
+Download the required `.pth` file and follow the placement instructions in
+[`weights_for_google_drive/README.md`](weights_for_google_drive/README.md).
+
 ## Device selection
 
 Experiments default to `--device auto`, selecting CUDA when available, then
