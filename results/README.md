@@ -1,62 +1,17 @@
-# Saved-Weight Evaluation Results
+# Final result: FID versus accuracy
 
-This report uses the existing ResNet-18 checkpoint. No training or weight
-updates were performed.
+This folder contains the final saved-weight evaluation only. The model is a ResNet-18 classifier evaluated on CIFAR-10 with Gaussian image noise. No training or weight updates are performed.
 
-## Baseline
+## Experiment
 
-| Item | Value |
-|---|---|
-| Dataset | CIFAR-10 test split, 10,000 samples |
-| Model | ResNet-18 |
-| Checkpoint | `original_source/Research-Akshaan/Classification/weights/Resnet18_CIFAR10_88.88%.pth` |
-| Environment | Docker, CPU-only PyTorch 2.2.2, torchvision 0.17.2 |
-| Preprocessing | Original CIFAR-10 normalization |
-| Accuracy | **87.70%** |
-| FID | `7.73e-12` |
-| MMD | `0.0` |
-| Wasserstein | `2.78e-06` |
+- 11 Gaussian noise levels: 0.0, 0.1, ..., 1.0
+- 500 fixed CIFAR-10 test images at every level
+- FID computed between clean and noisy penultimate-layer features
+- Accuracy measured on the same noisy images
+- Linear calibration fit on alternating levels and evaluated on the held-out levels
 
-The checkpoint filename records `88.88%`; the independently reproduced clean
-test-set evaluation is 87.70%.
+The main output is [`figures/fid_vs_accuracy_gaussian.png`](figures/fid_vs_accuracy_gaussian.png). It shows the direction of the relationship and reports held-out MAE, RMSE, and R² on the figure. The final run gives MAE **0.035**, RMSE **0.042**, R² **0.973**, and Pearson correlation **−0.989**.
 
-## Artificial-noise sweep
+Exact records are available in [`metrics/fid_gaussian.jsonl`](metrics/fid_gaussian.jsonl) and [`metrics/fid_gaussian.csv`](metrics/fid_gaussian.csv). The numerical error summary is in [`metrics/fid_gaussian_summary.json`](metrics/fid_gaussian_summary.json).
 
-This controlled robustness probe uses 100 images per point, seed 0, and noise
-levels 0, 0.5, and 1.0. It is not a CIFAR-10-C evaluation.
-
-| Noise | Level | Accuracy | FID | MMD | Wasserstein |
-|---|---:|---:|---:|---:|---:|
-| Gaussian | 0.0 | 90.0% | 116.909 | 0.009900 | 10.812 |
-| Gaussian | 0.5 | 23.0% | 655.406 | 0.010100 | 25.601 |
-| Gaussian | 1.0 | 15.0% | 760.275 | 0.010099 | 27.573 |
-| Uniform | 0.0 | 94.0% | 123.359 | 0.009900 | 11.107 |
-| Uniform | 0.5 | 34.0% | 413.702 | 0.010100 | 20.340 |
-| Uniform | 1.0 | 18.0% | 759.394 | 0.010101 | 27.557 |
-| Salt-and-pepper | 0.0 | 89.0% | 117.778 | 0.009901 | 10.853 |
-| Salt-and-pepper | 0.5 | 11.0% | 1024.707 | 0.010101 | 32.011 |
-| Salt-and-pepper | 1.0 | 10.0% | 1538.088 | 0.010099 | 39.218 |
-| Speckle | 0.0 | 87.0% | 120.487 | 0.009901 | 10.977 |
-| Speckle | 0.5 | 35.0% | 389.884 | 0.010101 | 19.745 |
-| Speckle | 1.0 | 24.0% | 511.558 | 0.010100 | 22.618 |
-
-The noise-domain distribution metrics use the original formulas and a
-100-image sampled domain, while the clean baseline uses all 10,000 images.
-Therefore, level-0 distribution metrics should not be read as exact zero-shift
-estimates; accuracy is the more direct comparison for this compact sweep.
-
-## Figures
-
-- [Accuracy](figures/accuracy.png)
-- [FID](figures/fid.png)
-- [MMD](figures/mmd.png)
-- [Wasserstein distance](figures/wasserstein.png)
-- [Noise levels](figures/noise_level.png)
-
-Raw metrics: [JSONL](metrics/classification_artificial_noise.jsonl) and
-[CSV](metrics/classification_artificial_noise.csv).
-
-## Reproduce
-
-The experiment CLI defaults to automatic device selection. Add `--device cpu`
-to reproduce the Docker-generated values exactly on CPU.
+Other metrics remain implemented for future experiments. Earlier multi-metric outputs are archived in [`experiments/`](experiments/) and are not included in this final results presentation.

@@ -1,202 +1,83 @@
-# Domain Shift Research
+# Latent-Space Domain-Shift Research
 
-Research software for estimating model performance under distribution shift
-from neural-network representations.
+Reproducible PyTorch code for a simple research question:
 
-## Research question
+> Can FID measured in a classifier's latent space predict how its accuracy changes under domain shift?
 
-Can changes in a model's latent-space geometry and feature distribution provide
-useful signals for estimating predictive performance on a shifted domain when
-target-domain labels are unavailable?
+This repository evaluates the saved ResNet-18 checkpoint. It does not retrain the model.
 
-The project studies this question for both classification and regression. The
-central principle is to extract representations from a trained model, measure
-how those representations move under a domain shift, and relate those changes
-to accuracy or mean-squared error measured where labels are available.
+## Final experiment
 
-## Methodology
+The final result is intentionally narrow and easy to reproduce:
 
-1. Load a checkpoint-compatible model; no retraining is required for the
-   reproduced runs.
-2. Load a reference dataset and a shifted target domain.
-3. Extract penultimate-layer representations using the same model.
-4. Compute distributional and geometric metrics on the representations.
-5. Evaluate classification accuracy or regression MSE.
-6. Serialize metrics to JSONL/CSV and generate plots from those result files.
+1. Load the saved CIFAR-10 ResNet-18 weights.
+2. Extract penultimate-layer features from the clean CIFAR-10 test set.
+3. Add Gaussian noise at 11 evenly spaced levels from 0.0 to 1.0 to the same 500-image sample.
+4. Measure classification accuracy and latent-space FID at each level.
+5. Fit a linear calibration using alternating noise levels and report error on the held-out levels.
 
-The implementation preserves the research formulas and preprocessing in the
-source notebooks. The main package uses PyTorch, NumPy, scikit-learn, Pillow,
-matplotlib, and the Python standard library. Optional topology/deep-analysis
-dependencies are not required for the core reproduced outputs.
+The committed result is shown in one plot:
 
-## Research tracks
+![FID versus accuracy under Gaussian noise](results/figures/fid_vs_accuracy_gaussian.png)
 
-### Classification: CIFAR-10 and domain shift
+FID rises as the noise severity increases while accuracy falls. In this final run, the held-out calibration error is MAE **0.035** (3.5 percentage points), RMSE **0.042**, and R² **0.973**; the full-sweep Pearson correlation is **−0.989**. This is the most accurate/current finding supported by the final saved-weight experiment in this repository. Exact values are in [`results/metrics/fid_gaussian_summary.json`](results/metrics/fid_gaussian_summary.json), with one raw row per noise level in [`results/metrics/fid_gaussian.jsonl`](results/metrics/fid_gaussian.jsonl).
 
-The classification pipeline uses the supplied custom ResNet-18 checkpoint and
-CIFAR-10 normalization. It supports the CIFAR-10 test split, CIFAR-10-C when
-the corruption arrays are available, and controlled Gaussian, uniform,
-salt-and-pepper, and speckle noise.
+This is an exploratory calibration result, not a claim that FID alone replaces labeled evaluation on every dataset or shift. The error is held out within this one Gaussian-noise sweep.
 
-The primary metrics are:
+## Methods tried and archived experiments
 
-- FID-style Gaussian distribution distance
-- RBF MMD
-- Gaussian 2-Wasserstein distance
-- Magnitude Dimension and geometric metrics exposed in `src/domain_shift/metrics`
-- Classification accuracy and calibration estimators
+The package also contains implementations of MMD, Gaussian 2-Wasserstein distance, latent-space geometry, topology-related metrics, and k-nearest-neighbor estimators. Earlier multi-metric outputs are retained under [`results/experiments/`](results/experiments/) for traceability. They are not presented as final findings. FID is the only headline result in this version.
 
-### Regression: UTKFace age prediction
+## Reproduce the result
 
-The regression pipeline uses the supplied ResNet10-like and ResNet18-like age
-regressors. It evaluates MSE, latent-space FID, and average k-NN distance under
-artificial image noise. UTKFace must be downloaded separately because its
-distribution is not bundled in this repository.
+The Docker image includes `gdown`, so the complete setup and run can be done in one command. It downloads the public [Google Drive weights folder](https://drive.google.com/drive/folders/1uyo9pKfZ4564fBdfSgCNUIb_l91LMmJI?usp=sharing) only when the ResNet-18 checkpoint is not already present.
 
-## Reproduced results
-
-### Clean CIFAR-10 baseline
-
-Using the saved `Resnet18_CIFAR10_88.88%.pth` checkpoint on the 10,000-image
-CIFAR-10 test split:
-
-| Metric | Result |
-|---|---:|
-| Accuracy | **87.70%** |
-| FID | `7.73e-12` |
-| MMD | `0.0` |
-| Wasserstein distance | `2.78e-06` |
-
-The checkpoint filename records 88.88%; 87.70% is the independently reproduced
-evaluation produced by this repository.
-
-### Artificial-noise robustness sweep
-
-The saved model was evaluated on 100 sampled images per point at noise levels
-0, 0.5, and 1.0. Accuracy falls as the shift becomes stronger, especially for
-Gaussian and salt-and-pepper noise. The level-0 distribution values are
-sampling-dependent because the noise domains contain 100 images while the
-clean reference uses all 10,000 test images.
-
-| Noise | Accuracy at 0.0 | Accuracy at 0.5 | Accuracy at 1.0 |
-|---|---:|---:|---:|
-| Gaussian | 90.0% | 23.0% | 15.0% |
-| Uniform | 94.0% | 34.0% | 18.0% |
-| Salt-and-pepper | 89.0% | 11.0% | 10.0% |
-| Speckle | 87.0% | 35.0% | 24.0% |
-
-Full metric rows and exact values are in
-[`results/README.md`](results/README.md) and
-[`results/metrics/classification_artificial_noise.jsonl`](results/metrics/classification_artificial_noise.jsonl).
-
-### Plots
-
-The plots below are generated by [`scripts/plot_results.py`](scripts/plot_results.py)
-from the committed result files.
-
-![Accuracy under artificial noise](results/figures/accuracy.png)
-
-![FID under artificial noise](results/figures/fid.png)
-
-![MMD under artificial noise](results/figures/mmd.png)
-
-![Wasserstein distance under artificial noise](results/figures/wasserstein.png)
-
-All figures are also available in [`results/figures/`](results/figures/).
-
-## Reproduce the committed classification outputs
-
-The repository supports a Docker CPU image and automatic device selection in
-the Python CLI (`CUDA → MPS → CPU` when `--device auto` is used). The supplied
-checkpoint is preserved locally under `original_source`; for a fresh clone,
-download the weights from the [public Google Drive weights
-folder](https://drive.google.com/drive/folders/1uyo9pKfZ4564fBdfSgCNUIb_l91LMmJI?usp=sharing).
-
-Build the image:
+Build the CPU Docker image:
 
 ```bash
 docker build --platform linux/amd64 -t domain-shift-research:local .
 ```
 
-Run the clean evaluation with the supplied checkpoint:
+Run the FID-only sweep and download the weights automatically:
 
 ```bash
 docker run --rm --platform linux/amd64 \
   -v "$PWD/data:/workspace/data" \
   -v "$PWD/results:/workspace/results" \
-  -v "$PWD/original_source:/workspace/original_source:ro" \
+  -v "$PWD/original_source:/workspace/original_source" \
   domain-shift-research:local \
-  python -m domain_shift.experiments.classification \
-    --checkpoint original_source/Research-Akshaan/Classification/weights/Resnet18_CIFAR10_88.88%.pth \
-    --data-root data/cifar10 --output-dir results/metrics \
-    --result-stem classification --batch-size 128 --workers 0 --device cpu
+  sh -lc '\n+    checkpoint="/workspace/original_source/Resnet18_CIFAR10_88.88%.pth"\n+    if [ ! -f "$checkpoint" ]; then\n+      gdown --folder "https://drive.google.com/drive/folders/1uyo9pKfZ4564fBdfSgCNUIb_l91LMmJI?usp=sharing" -O /workspace/original_source\n+      checkpoint="$(find /workspace/original_source -name "Resnet18_CIFAR10_88.88%.pth" -print -quit)"\n+    fi\n+    test -n "$checkpoint"\n+    python scripts/run_fid_noise_experiment.py \
+      --checkpoint "$checkpoint" --data-root data/cifar10 --output-dir results/metrics \
+      --result-stem fid_gaussian --noise-points 11 --noise-images 500 \
+      --batch-size 128 --workers 0 --device cpu\n+  '
 ```
 
-Run the compact artificial-noise sweep:
-
-```bash
-docker run --rm --platform linux/amd64 \
-  -v "$PWD/data:/workspace/data" \
-  -v "$PWD/results:/workspace/results" \
-  -v "$PWD/original_source:/workspace/original_source:ro" \
-  domain-shift-research:local \
-  python -m domain_shift.experiments.classification \
-    --checkpoint original_source/Research-Akshaan/Classification/weights/Resnet18_CIFAR10_88.88%.pth \
-    --data-root data/cifar10 --output-dir results/metrics \
-    --result-stem classification_artificial_noise --artificial-noise \
-    --noise-points 3 --noise-images 100 --skip-clean \
-    --batch-size 128 --workers 0 --device cpu
-```
-
-Regenerate the PNG figures:
+Generate the single plot and error summary:
 
 ```bash
 docker run --rm --platform linux/amd64 \
   -v "$PWD/results:/workspace/results" \
   domain-shift-research:local \
-  python scripts/plot_results.py \
-    results/metrics/classification_artificial_noise.jsonl \
-    --output-dir results/figures
+  python scripts/plot_fid_results.py results/metrics/fid_gaussian.jsonl
 ```
 
-## Regression reproduction
-
-After placing UTKFace under `data/utkface` and selecting a checkpoint from the
-weights folder:
-
-```bash
-PYTHONPATH=src python -m domain_shift.experiments.regression \
-  --data-root data/utkface \
-  --checkpoint checkpoints/age_regressor_resnet_18_like.pth \
-  --model age_resnet18 --noise-type gaussian --noise-level 0.5 \
-  --output-dir results/metrics --device auto
-```
-
-The UTKFace archive and the original notebook outputs are not redistributed in
-this repository. The command is therefore documented as a reproducible
-procedure, while the committed numeric results above are limited to the
-experiments rerun from available CIFAR-10 data and weights.
+The Python code chooses CUDA, then Apple MPS, then CPU when `--device auto` is used. Docker uses CPU for portability.
 
 ## Repository layout
 
 ```text
-src/domain_shift/       Research package: data, models, features, metrics, estimators
-scripts/                Dataset download and result plotting utilities
-configs/                Experiment defaults
-results/metrics/        Committed JSONL/CSV result records
-results/figures/        Committed PNG plots
-docs/                   Audit and architecture documentation
-tests/                  Deterministic metric tests
+src/domain_shift/                    Core data, model, feature, and metric code
+scripts/run_fid_noise_experiment.py  Reproducible final FID sweep
+scripts/plot_fid_results.py          One clean plot plus held-out error summary
+results/metrics/                     Committed JSONL/CSV results
+results/figures/                     The final PNG plot
+weights_for_google_drive/            Weight manifest; binaries stay out of Git
+tests/                               Deterministic metric tests
 ```
 
 ## Verification
 
 ```bash
 python -m pip install -e ".[test]"
-pytest
+PYTHONPATH=src pytest
 ```
-
-The original notebook archive is preserved locally for audit purposes but is
-not required to run the refactored package. See
-[`docs/ORIGINAL_CODEBASE_AUDIT.md`](docs/ORIGINAL_CODEBASE_AUDIT.md) for the
-source-to-package mapping and scientific limitations.

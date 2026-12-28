@@ -1,0 +1,11 @@
+{"domain": "gaussian_0.00", "noise_type": "gaussian", "noise_level": 0.0, "accuracy": 0.878, "fid": 25.809054397415593, "n_samples": 500, "seed": 0, "device": "cpu"}
+{"domain": "gaussian_0.10", "noise_type": "gaussian", "noise_level": 0.1, "accuracy": 0.832, "fid": 47.85166588078732, "n_samples": 500, "seed": 0, "device": "cpu"}
+{"domain": "gaussian_0.20", "noise_type": "gaussian", "noise_level": 0.2, "accuracy": 0.624, "fid": 184.26113020204616, "n_samples": 500, "seed": 0, "device": "cpu"}
+{"domain": "gaussian_0.30", "noise_type": "gaussian", "noise_level": 0.30000000000000004, "accuracy": 0.404, "fid": 364.42820906601025, "n_samples": 500, "seed": 0, "device": "cpu"}
+{"domain": "gaussian_0.40", "noise_type": "gaussian", "noise_level": 0.4, "accuracy": 0.284, "fid": 511.74962712481397, "n_samples": 500, "seed": 0, "device": "cpu"}
+{"domain": "gaussian_0.50", "noise_type": "gaussian", "noise_level": 0.5, "accuracy": 0.206, "fid": 616.889492053201, "n_samples": 500, "seed": 0, "device": "cpu"}
+{"domain": "gaussian_0.60", "noise_type": "gaussian", "noise_level": 0.6000000000000001, "accuracy": 0.184, "fid": 673.9035532522204, "n_samples": 500, "seed": 0, "device": "cpu"}
+{"domain": "gaussian_0.70", "noise_type": "gaussian", "noise_level": 0.7000000000000001, "accuracy": 0.166, "fid": 697.7423365990603, "n_samples": 500, "seed": 0, "device": "cpu"}
+{"domain": "gaussian_0.80", "noise_type": "gaussian", "noise_level": 0.8, "accuracy": 0.146, "fid": 704.4918417314977, "n_samples": 500, "seed": 0, "device": "cpu"}
+{"domain": "gaussian_0.90", "noise_type": "gaussian", "noise_level": 0.9, "accuracy": 0.164, "fid": 707.2743858385232, "n_samples": 500, "seed": 0, "device": "cpu"}
+{"domain": "gaussian_1.00", "noise_type": "gaussian", "noise_level": 1.0, "accuracy": 0.164, "fid": 706.9325052785581, "n_samples": 500, "seed": 0, "device": "cpu"}

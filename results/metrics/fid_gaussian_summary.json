@@ -1,0 +1,12 @@
+{
+  "noise_type": "gaussian",
+  "n_points": 11,
+  "calibration_points": 6,
+  "evaluation_points": 5,
+  "held_out_mae": 0.03515146669822597,
+  "held_out_rmse": 0.042108246521277266,
+  "held_out_r2": 0.9726652196104374,
+  "pearson_correlation": -0.989308975639336,
+  "calibration_intercept": 0.8560423524182743,
+  "calibration_slope": -0.0010174933446905586
+}
