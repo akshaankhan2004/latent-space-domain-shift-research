@@ -9,4 +9,4 @@ The archived noise-type figures are intentionally simple. Classification folders
 - actual classification accuracy
 - FID-method predicted classification accuracy
 
-If regression outputs are supplied to the plotting script, the corresponding regression folders contain `error.png` with actual and FID-predicted regression error. Classification error is not used here; error refers to regression, as in the research question.
+The regression folders also contain `error.png`, generated from the completed ResNet-18 notebook outputs, with actual and FID-predicted MSE. Classification error is not used here; error refers to regression, as in the research question. The notebook output contains 400 rows across the four noise types.

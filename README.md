@@ -26,7 +26,7 @@ This is an exploratory calibration result, not a claim that FID alone replaces l
 
 ## Methods tried and archived experiments
 
-The package also contains implementations of MMD, Gaussian 2-Wasserstein distance, latent-space geometry, topology-related metrics, and k-nearest-neighbor estimators. Earlier multi-metric outputs are retained under [`results/experiments/`](results/experiments/) for traceability. Their simple actual-versus-FID-predicted accuracy and error plots are grouped by noise type in [`results/experiments/figures/`](results/experiments/figures/). They are not presented as final findings. FID is the only headline result in this version.
+The package also contains implementations of MMD, Gaussian 2-Wasserstein distance, latent-space geometry, topology-related metrics, and k-nearest-neighbor estimators. Earlier multi-metric outputs are retained under [`results/experiments/`](results/experiments/) for traceability. Their simple actual-versus-FID-predicted classification accuracy and regression MSE plots are grouped by noise type in [`results/experiments/figures/`](results/experiments/figures/). They are not presented as final findings. FID is the only headline result in this version.
 
 ## Reproduce the result
 
