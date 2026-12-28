@@ -1,0 +1,11 @@
+{
+  "data_root": "data/cifar10",
+  "cifar10c_root": "data/cifar10-c",
+  "model": "resnet18",
+  "batch_size": 128,
+  "workers": 0,
+  "seed": 0,
+  "device": "auto",
+  "output_dir": "results/metrics"
+}
+

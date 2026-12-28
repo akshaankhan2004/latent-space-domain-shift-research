@@ -1,0 +1,25 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+dist/
+build/
+*.egg-info/
+
+# User-provided source archive is preserved locally but is not packaged by default.
+original_source/
+data/
+results/*
+!results/README.md
+!results/figures/
+!results/figures/*.png
+!results/metrics/
+!results/metrics/*.jsonl
+!results/metrics/*.csv
+checkpoints/
+
+# Notebook and OS noise.
+.ipynb_checkpoints/
+.DS_Store

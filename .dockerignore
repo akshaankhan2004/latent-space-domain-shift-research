@@ -1,0 +1,7 @@
+.git
+.venv
+__pycache__
+*.pyc
+data
+results
+original_source

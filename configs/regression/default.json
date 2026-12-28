@@ -1,0 +1,9 @@
+{
+  "data_root": "data/utkface",
+  "batch_size": 64,
+  "workers": 0,
+  "seed": 0,
+  "device": "auto",
+  "output_dir": "results/metrics"
+}
+

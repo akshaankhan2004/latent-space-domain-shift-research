@@ -1,0 +1,13 @@
+accuracy,checkpoint,domain,fid,mmd,model,n_samples,noise_level,noise_type,seed,wasserstein
+0.9,original_source/Research-Akshaan/Classification/weights/Resnet18_CIFAR10_88.88%.pth,gaussian_0.000,116.90913529872728,0.009899734093627929,resnet18,100,0.0,gaussian,0,10.81245278827738
+0.23,original_source/Research-Akshaan/Classification/weights/Resnet18_CIFAR10_88.88%.pth,gaussian_0.500,655.4064810398366,0.010099968178710938,resnet18,100,0.5,gaussian,0,25.600907816712994
+0.15,original_source/Research-Akshaan/Classification/weights/Resnet18_CIFAR10_88.88%.pth,gaussian_1.000,760.2754432769075,0.010098955758056642,resnet18,100,1.0,gaussian,0,27.57309274051258
+0.94,original_source/Research-Akshaan/Classification/weights/Resnet18_CIFAR10_88.88%.pth,uniform_0.000,123.35875278351728,0.009900063073120118,resnet18,100,0.0,uniform,0,11.106698554634374
+0.34,original_source/Research-Akshaan/Classification/weights/Resnet18_CIFAR10_88.88%.pth,uniform_0.500,413.7024695971771,0.010099504311523438,resnet18,100,0.5,uniform,0,20.33967722450819
+0.18,original_source/Research-Akshaan/Classification/weights/Resnet18_CIFAR10_88.88%.pth,uniform_1.000,759.393874266304,0.010100958474121093,resnet18,100,1.0,uniform,0,27.557102065825138
+0.89,original_source/Research-Akshaan/Classification/weights/Resnet18_CIFAR10_88.88%.pth,salt_and_pepper_0.000,117.77803499392314,0.009900637291870117,resnet18,100,0.0,salt_and_pepper,0,10.852558914556656
+0.11,original_source/Research-Akshaan/Classification/weights/Resnet18_CIFAR10_88.88%.pth,salt_and_pepper_0.500,1024.706506890592,0.010101424630126954,resnet18,100,0.5,salt_and_pepper,0,32.01103726670837
+0.1,original_source/Research-Akshaan/Classification/weights/Resnet18_CIFAR10_88.88%.pth,salt_and_pepper_1.000,1538.0883982611851,0.010098964913330078,resnet18,100,1.0,salt_and_pepper,0,39.21847011627538
+0.87,original_source/Research-Akshaan/Classification/weights/Resnet18_CIFAR10_88.88%.pth,speckle_0.000,120.48688721267717,0.009900710595092774,resnet18,100,0.0,speckle,0,10.976651912704401
+0.35,original_source/Research-Akshaan/Classification/weights/Resnet18_CIFAR10_88.88%.pth,speckle_0.500,389.8835588179529,0.010100712044677735,resnet18,100,0.5,speckle,0,19.745469323820917
+0.24,original_source/Research-Akshaan/Classification/weights/Resnet18_CIFAR10_88.88%.pth,speckle_1.000,511.557953929315,0.010100309975585937,resnet18,100,1.0,speckle,0,22.617646958278286

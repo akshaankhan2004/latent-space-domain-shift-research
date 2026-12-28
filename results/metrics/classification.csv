@@ -1,0 +1,2 @@
+accuracy,checkpoint,domain,fid,mmd,model,n_samples,seed,wasserstein
+0.877,original_source/Research-Akshaan/Classification/weights/Resnet18_CIFAR10_88.88%.pth,cifar10_test,7.73070496506989e-12,0.0,resnet18,10000,0,2.78041453115716e-06
