@@ -73,7 +73,7 @@ Run every classification methodology and regenerate the table and per-method plo
 
 ```bash
 python scripts/run_experiments.py \
-  --checkpoint weights_for_google_drive/Resnet18_CIFAR10_88.88%.pth \
+  --checkpoint weights/Resnet18_CIFAR10_88.88%.pth \
   --data-root data/cifar10 --noise-points 11 --noise-images 500 \
   --geometry-images 100 --device auto
 ```
@@ -96,12 +96,12 @@ Run the sweep. The command downloads the public Google Drive weights folder only
 docker run --rm --platform linux/amd64 \
   -v "$PWD/data:/workspace/data" \
   -v "$PWD/results:/workspace/results" \
-  -v "$PWD/original_source:/workspace/original_source" \
+  -v "$PWD/weights:/workspace/weights" \
   domain-shift-research:local sh -lc '
-    checkpoint="/workspace/original_source/Resnet18_CIFAR10_88.88%.pth"
+    checkpoint="/workspace/weights/Resnet18_CIFAR10_88.88%.pth"
     if [ ! -f "$checkpoint" ]; then
-      gdown --folder "https://drive.google.com/drive/folders/1uyo9pKfZ4564fBdfSgCNUIb_l91LMmJI?usp=sharing" -O /workspace/original_source
-      checkpoint="$(find /workspace/original_source -name "Resnet18_CIFAR10_88.88%.pth" -print -quit)"
+      gdown --folder "https://drive.google.com/drive/folders/1uyo9pKfZ4564fBdfSgCNUIb_l91LMmJI?usp=sharing" -O /workspace/weights
+      checkpoint="$(find /workspace/weights -name "Resnet18_CIFAR10_88.88%.pth" -print -quit)"
     fi
     test -n "$checkpoint"
     python scripts/run_fid_noise_experiment.py \
@@ -120,10 +120,10 @@ To run all six classification methodologies in one pass inside Docker, use the s
 docker run --rm --platform linux/amd64 \
   -v "$PWD/data:/workspace/data" \
   -v "$PWD/results:/workspace/results" \
-  -v "$PWD/weights_for_google_drive:/workspace/weights_for_google_drive" \
+  -v "$PWD/weights:/workspace/weights" \
   domain-shift-research:local \
   python scripts/run_experiments.py \
-    --checkpoint /workspace/weights_for_google_drive/Resnet18_CIFAR10_88.88%.pth \
+    --checkpoint /workspace/weights/Resnet18_CIFAR10_88.88%.pth \
     --data-root /workspace/data/cifar10 --output-dir /workspace/results/experiments \
     --noise-points 11 --noise-images 500 --geometry-images 100 --device auto
 ```
@@ -139,7 +139,7 @@ results/metrics/                     Final JSONL, CSV, and summary
 results/figures/                     Final headline figure
 results/experiments/<method>/        Per-method results and plots
 results/experiments/comparison.*     Cross-method MAE table
-weights_for_google_drive/            Weight manifest; binaries stay out of Git
+weights/                             Local weights; binaries stay out of Git
 tests/                               Deterministic metric tests
 ```
 

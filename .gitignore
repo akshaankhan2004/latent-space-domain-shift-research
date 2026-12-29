@@ -22,7 +22,7 @@ results/*
 !results/metrics/*.csv
 !results/metrics/*.json
 checkpoints/
-weights_for_google_drive/*.pth
+weights/
 
 # Notebook and OS noise.
 .ipynb_checkpoints/
