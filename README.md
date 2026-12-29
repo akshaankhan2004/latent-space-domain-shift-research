@@ -229,7 +229,7 @@ On the CPU:
 docker run --rm --init -v "$PWD/data:/workspace/data" -v "$PWD/weights:/workspace/weights" -v "$PWD/experiments:/workspace/experiments" domain-shift-research
 ```
 
-Add `--quick` at the end for a small check of the installation. Without Docker (Python 3.11 or newer):
+On a CPU the full run takes several hours. For a short check first, add `--quick --task classification --models ResNet-18` at the end (about 4 minutes on an Apple M1 Pro after the download). Without Docker (Python 3.11 or newer):
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
