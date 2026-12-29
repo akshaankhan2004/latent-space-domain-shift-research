@@ -110,7 +110,8 @@ def fit_and_plot(method: str, rows: list[dict], output_root: Path) -> dict[str, 
         levels = np.asarray([r["noise_level"] for r in selected])
         ax.plot(levels, y, marker="o", linewidth=2, label="Actual accuracy")
         ax.plot(levels, prediction, marker="o", linestyle="--", linewidth=2, label=f"{method} predicted accuracy")
-        ax.set_title(f"{method}: {noise_type} classification accuracy")
+        label = "FID" if method == "fid" else method
+        ax.set_title(f"{label}: {noise_type} classification accuracy")
         ax.set_xlabel("Noise level")
         ax.set_ylabel("Accuracy")
         ax.set_xlim(0, 1)
@@ -152,6 +153,8 @@ def write_regression_results(notebook_path: Path, output_root: Path) -> float:
     y = np.asarray([row["mse"] for row in rows])
     model = LinearRegression().fit(x, y)
     predicted = model.predict(x)
+    intercept = float(model.intercept_)
+    slope = float(model.coef_[0])
     mae = float(mean_absolute_error(y, predicted))
     write_rows(output_root / "fid" / "regression", [{**row, "predicted_mse": float(pred)} for row, pred in zip(rows, predicted)])
     (output_root / "fid" / "regression_summary.json").write_text(json.dumps({"n_points": len(rows), "mse_mae": mae, "r2": float(r2_score(y, predicted))}, indent=2) + "\n")
@@ -168,6 +171,27 @@ def write_regression_results(notebook_path: Path, output_root: Path) -> float:
     (output_root / "fid").mkdir(parents=True, exist_ok=True)
     fig.savefig(output_root / "fid" / "regression.png", bbox_inches="tight")
     plt.close(fig)
+
+    for noise_type in sorted({row["noise_type"] for row in rows}):
+        selected = sorted((row for row in rows if row["noise_type"] == noise_type), key=lambda row: row["noise_level"])
+        levels = [row["noise_level"] for row in selected]
+        actual = [row["mse"] for row in selected]
+        fitted = [intercept + slope * row["fid"] for row in selected]
+        folder = output_root / "fid" / "figures" / noise_type
+        folder.mkdir(parents=True, exist_ok=True)
+        fig, ax = plt.subplots(figsize=(7, 4.5), dpi=180)
+        ax.plot(levels, actual, linewidth=2, label="Actual MSE")
+        ax.plot(levels, fitted, linestyle="--", linewidth=2, label="FID-predicted MSE")
+        ax.set_title(f"FID: {noise_type} regression error")
+        ax.set_xlabel("Noise level")
+        ax.set_ylabel("Mean squared error")
+        ax.set_xlim(0, 1)
+        ax.set_xticks(np.linspace(0, 1, 6))
+        ax.grid(True, alpha=0.22)
+        ax.legend(frameon=False)
+        fig.tight_layout()
+        fig.savefig(folder / "error.png", bbox_inches="tight")
+        plt.close(fig)
     return mae
 
 
@@ -219,19 +243,19 @@ def main() -> None:
         write_rows(output_root / method / "classification", rows[method])
         print(f"saved {method} classification rows", flush=True)
         errors = fit_and_plot(method, rows[method], output_root)
-        comparison.append({"method": method, **{f"classification_{k}_mae_pct": v for k, v in errors.items()}, "regression_mse_mae": regression_mae if method == "fid" and regression_mae is not None else "N/A"})
+        comparison.append({"method": method, **{f"classification_{k}_mae_pct": v for k, v in errors.items()}})
 
     write_rows(output_root / "comparison", comparison)
     (output_root / "comparison.md").write_text(render_comparison(comparison))
 
 
 def render_comparison(rows: list[dict]) -> str:
-    columns = ["method", "classification_gaussian_mae_pct", "classification_uniform_mae_pct", "classification_salt_and_pepper_mae_pct", "classification_speckle_mae_pct", "regression_mse_mae"]
-    lines = ["| Method | Gaussian classification MAE (%) | Uniform classification MAE (%) | Salt-and-pepper classification MAE (%) | Speckle classification MAE (%) | Regression MSE MAE |", "|---|---:|---:|---:|---:|---:|"]
+    columns = ["method", "classification_gaussian_mae_pct", "classification_uniform_mae_pct", "classification_salt_and_pepper_mae_pct", "classification_speckle_mae_pct"]
+    lines = ["| Method | Gaussian classification MAE (%) | Uniform classification MAE (%) | Salt-and-pepper classification MAE (%) | Speckle classification MAE (%) |", "|---|---:|---:|---:|---:|"]
     for row in rows:
         values = [row[c] if isinstance(row[c], str) else f"{row[c]:.2f}" for c in columns]
         lines.append("| " + " | ".join(values) + " |")
-    lines.append("\nClassification MAE is held out on alternating noise levels. Regression is marked N/A until latent feature exports are provided for the regression dataset.")
+    lines.append("\nClassification MAE is held out on alternating noise levels. Regression results are shown separately in the FID experiment folder.")
     return "\n".join(lines) + "\n"
 
 

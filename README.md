@@ -26,9 +26,31 @@ The wider study also investigates 2NN, PHDim, PCA spectrum dimension, MMD, and W
 
 FID increases as the input distribution moves away from the clean domain, while classification accuracy decreases. The final Gaussian sweep gives a held-out MAE of **3.52 percentage points**, RMSE **4.21 percentage points**, and R² **0.973**. The full sweep has Pearson correlation **−0.989**.
 
-![FID versus accuracy regression](results/figures/fid_vs_accuracy_gaussian.png)
+### FID classification plots
 
-The figure follows the research-note format: observed points, a degree-one regression line, the fitted equation, R², and prediction error. The exact records and summary are in [`results/metrics/`](results/metrics/).
+The final FID result is shown separately for each artificial-noise family. Each plot compares measured accuracy with FID-predicted accuracy over 11 noise levels from 0 to 1.
+
+| Gaussian | Uniform |
+|---|---|
+| ![FID Gaussian classification accuracy](results/experiments/fid/figures/gaussian/accuracy.png) | ![FID Uniform classification accuracy](results/experiments/fid/figures/uniform/accuracy.png) |
+
+| Salt-and-pepper | Speckle |
+|---|---|
+| ![FID salt-and-pepper classification accuracy](results/experiments/fid/figures/salt_and_pepper/accuracy.png) | ![FID speckle classification accuracy](results/experiments/fid/figures/speckle/accuracy.png) |
+
+### FID regression plots
+
+For regression, the target is mean squared error rather than accuracy. These plots use the completed 400-row FID/MSE ResNet-18 notebook output and show the measured error alongside the FID-predicted error for each noise family.
+
+| Gaussian | Uniform |
+|---|---|
+| ![FID Gaussian regression error](results/experiments/fid/figures/gaussian/error.png) | ![FID Uniform regression error](results/experiments/fid/figures/uniform/error.png) |
+
+| Salt-and-pepper | Speckle |
+|---|---|
+| ![FID salt-and-pepper regression error](results/experiments/fid/figures/salt_and_pepper/error.png) | ![FID speckle regression error](results/experiments/fid/figures/speckle/error.png) |
+
+The exact classification records and summaries are in [`results/metrics/`](results/metrics/), while the per-noise FID results are in [`results/experiments/fid/`](results/experiments/fid/).
 
 ### What the 800 points in the earlier plot mean
 
@@ -36,16 +58,16 @@ That earlier notebook plot is not an 800-point CIFAR-10 test set. It pooled **80
 
 ## Method comparison
 
-The table reports held-out classification prediction MAE from the committed 11-level comparison sweep. Regression MAE is in the original MSE units from the completed 400-row ResNet-18 notebook regression; only FID has a saved regression metric series, so the other regression cells remain `N/A` rather than being inferred.
+The table reports held-out classification prediction MAE from the committed 11-level comparison sweep. Regression is shown separately in the FID plots above because its error is measured in MSE units rather than percentage points.
 
-| Method | Gaussian classification MAE (%) | Uniform classification MAE (%) | Salt-and-pepper classification MAE (%) | Speckle classification MAE (%) | Regression MSE MAE |
-|---|---:|---:|---:|---:|---:|
-| FID | 3.18 | 4.99 | 7.52 | 4.43 | 52.51 |
-| Wasserstein | 4.77 | 5.84 | 2.96 | 9.23 | N/A |
-| MMD | 20.08 | 23.55 | 7.04 | 21.36 | N/A |
-| 2NN | 19.66 | 47.39 | 18.84 | 30.13 | N/A |
-| PHDim | 43.59 | 17.64 | 12.20 | 25.36 | N/A |
-| PCA spectrum | 7.31 | 7.88 | 11.59 | 22.48 | N/A |
+| Method | Gaussian classification MAE (%) | Uniform classification MAE (%) | Salt-and-pepper classification MAE (%) | Speckle classification MAE (%) |
+|---|---:|---:|---:|---:|
+| FID | 3.18 | 4.99 | 7.52 | 4.43 |
+| Wasserstein | 4.77 | 5.84 | 2.96 | 9.23 |
+| MMD | 20.08 | 23.55 | 7.04 | 21.36 |
+| 2NN | 19.66 | 47.39 | 18.84 | 30.13 |
+| PHDim | 43.59 | 17.64 | 12.20 | 25.36 |
+| PCA spectrum | 7.31 | 7.88 | 11.59 | 22.48 |
 
 Run every classification methodology and regenerate the table and per-method plots with:
 
@@ -58,7 +80,7 @@ python scripts/run_experiments.py \
 
 Each methodology has its own folder with raw results, a summary, and one actual-versus-predicted plot per noise type. The comparison outputs are in [`results/experiments/`](results/experiments/).
 
-The existing regression notebook contains FID/MSE rows, but not the latent feature arrays needed to calculate the other five metrics. This repository therefore does not claim regression comparison numbers that cannot be recomputed from saved data.
+The regression adapter in `scripts/run_experiments.py` regenerates the FID/MSE rows and all four per-noise regression plots from the supplied notebook.
 
 ## Reproduce the final result
 
