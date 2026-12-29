@@ -2,7 +2,7 @@
 
 Research under the guidance of **Prof. Abhirup Ghosh, University of Birmingham**.
 
-> **Note:** The research project was done between January and May 2025. In December 2026, Claude was used to refactor the code, add further experiments and the proof, and publish everything on GitHub.
+> **Note:** The research project was done between January and May 2025. Claude was used to refactor the code and add it to GitHub.
 
 A trained model meets images from a new domain. Nobody has labelled them, and there are only a few. **How accurate will the model be on them?**
 
