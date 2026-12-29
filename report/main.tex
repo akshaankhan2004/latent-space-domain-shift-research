@@ -1,0 +1,294 @@
+\documentclass[10pt,twocolumn]{article}
+\usepackage[a4paper,margin=1.9cm,columnsep=0.7cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern,microtype}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{graphicx,booktabs,array}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{figures/}}
+\setlength{\tabcolsep}{3.4pt}
+\usepackage{titlesec}
+\titleformat*{\section}{\large\bfseries}
+\titlespacing*{\section}{0pt}{1.6ex plus .4ex}{0.8ex}
+\titlespacing*{\paragraph}{0pt}{1ex plus .3ex}{0.8em}
+\setlength{\textfloatsep}{10pt plus 2pt}\setlength{\dbltextfloatsep}{10pt plus 2pt}
+\newcommand{\FID}{\mathrm{FID}}
+\newcommand{\Tr}{\mathrm{Tr}}
+
+\title{\vspace{-1.2cm}\Large\textbf{Estimating Model Performance under Domain Shift\\from a Few Unlabelled Images using Latent-Space Geometry}}
+\author{Akshaan Khan\\[2pt]
+\small Research under the guidance of Prof.\ Abhirup Ghosh, University of Birmingham\\
+\small \url{https://github.com/akshaankhan2004/latent-space-domain-shift-research}}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+A deployed model often meets images from a new domain for which no labels exist and only a few samples are available. We ask whether the position of these few images in the latent space of the model reveals how well the model performs on them. We first studied estimates of intrinsic dimension and found that they do not track accuracy reliably. The Fr\'echet Inception Distance (FID) between the latent features of the new images and those of the training data does. A monotone curve from FID to accuracy, learned only from artificial noise, estimates the accuracy of a ResNet-18 on CIFAR-10-C within 3.9 points on average from 100 unlabelled images, and the mean squared error of an age-regression network under unseen artificial noise with an average error of 6\% of its mean. When the few images come from a single class, FID mistakes the missing classes for a shift and the error rises to 33.6 points. We propose class-matched FID, which re-weights the training statistics to the class mix predicted by the model and reduces this error to 9.3 points, still without labels.
+\end{abstract}
+
+\section{Introduction}
+Neural networks are trained on large datasets and then used on data that differ from them: a noisier sensor, fog, blur, stronger compression. Accuracy falls under such a \emph{domain shift}, and nothing signals the drop because the new data have no labels. Labelling a large test set for every domain is expensive, and often only a handful of images exists. We therefore study the following question. \emph{Given a trained model and only a few unlabelled images from a new domain, how accurate is the model on that domain?}
+
+The model itself reacts to the shift: images from a shifted domain are mapped to a different region of its latent space. We measure this displacement and translate it into an estimate of accuracy or error. Our contributions are:
+\begin{itemize}\setlength\itemsep{0pt}
+\item a comparison, under identical conditions, of four intrinsic-dimension measures, two distances to the training data and model confidence as predictors of performance (Section~\ref{sec:metrics});
+\item an FID-based estimator that works with about 100 unlabelled images and is calibrated on artificial noise only, tested on four classifiers and on regression (Section~\ref{sec:results});
+\item an analysis of very small and class-biased samples, and class-matched FID, which makes the estimate usable when only one or two classes are present (Section~\ref{sec:further}).
+\end{itemize}
+
+\section{Related Work}
+Deng and Zheng~\cite{deng2021} regress classifier accuracy on the Fr\'echet distance between a test set and the training set. Their test sets share the classes of the training data. We go further in four directions: samples of 10 to 1{,}000 images, samples that contain only a few classes, regression models, and a comparison with intrinsic dimension. Confidence-based estimators such as ATC~\cite{garg2022} threshold the softmax output, and Roschewitz and Glocker~\cite{roschewitz2023} add a distance check to them. AETTA~\cite{lee2024} uses the disagreement of dropout predictions during test-time adaptation. Chong and Forsyth~\cite{chong2020} show that FID is biased for finite samples, which matters here because our samples are very small. Intrinsic dimension of the last hidden layer has been linked to test accuracy~\cite{ansuini2019}, and persistent-homology dimension and magnitude to generalisation~\cite{birdal2021,andreeva2023}. This motivated our first experiments.
+
+\section{Method}
+\label{sec:method}
+\paragraph{Latent features.} Let $\phi(x)\in\mathbb{R}^d$ be the output of the layer before the final prediction. The training data are summarised by the mean $\bm\mu_t$ and covariance $\bm\Sigma_t$ of $\phi$ over a reference set, the new sample $S=\{x_1,\dots,x_n\}$ by $\bm\mu_s$ and $\bm\Sigma_s$.
+
+\paragraph{Distance.} We use the Fr\'echet distance between the two Gaussians~\cite{heusel2017}:
+\begin{equation}
+\begin{split}
+\FID={}&\lVert\bm\mu_t-\bm\mu_s\rVert^2\\
+&+\Tr\Bigl(\bm\Sigma_t+\bm\Sigma_s-2\bigl(\bm\Sigma_t^{1/2}\bm\Sigma_s\bm\Sigma_t^{1/2}\bigr)^{1/2}\Bigr).
+\end{split}
+\label{eq:fid}
+\end{equation}
+The first term measures how far the centre moved, the second how much spread and shape changed. For $n<d$ the sample covariance $\hat{\bm\Sigma}$ is singular, so we use the Ledoit--Wolf estimate~\cite{ledoit2004}
+\begin{equation}
+\bm\Sigma_s=(1-\lambda)\hat{\bm\Sigma}+\lambda\,\tfrac{\Tr\hat{\bm\Sigma}}{d}\,\mathbf{I},
+\end{equation}
+where $\lambda$ is computed from the sample.
+
+\paragraph{Calibration.} From labelled images of the original domain we draw many subsets of size $n$, corrupt them with artificial noise and record $(\FID_i,P_i)$, where $P_i$ is the accuracy or mean squared error under that noise. The estimator is the monotone curve
+\begin{equation}
+\hat P=f(\FID),\quad f=\arg\min_{g\ \text{monotone}}\sum_i\bigl(g(\FID_i)-P_i\bigr)^2,
+\end{equation}
+fitted by isotonic regression. FID depends on $n$, so calibration and test subsets always have the same size. The new domain needs no labels.
+
+\paragraph{Class-matched FID.} If the sample covers only some of the $C$ classes, Eq.~\eqref{eq:fid} is large even without corruption. Let $\bm\mu_c,\bm\Sigma_c$ be the training statistics of class $c$ and $\pi_c$ the share of new images that \emph{the model predicts} as class $c$. We replace the reference by the matching mixture
+\begin{align}
+\bm\mu_\pi&=\sum_c\pi_c\bm\mu_c,\nonumber\\
+\bm\Sigma_\pi&=\sum_c\pi_c\bigl(\bm\Sigma_c+(\bm\mu_c-\bm\mu_\pi)(\bm\mu_c-\bm\mu_\pi)^{\!\top}\bigr),
+\end{align}
+and use $\bm\mu_\pi,\bm\Sigma_\pi$ in place of $\bm\mu_t,\bm\Sigma_t$. The calibration subsets contain all classes, as before, and are measured in the same way.
+
+\section{Experimental Setup}
+\label{sec:setup}
+Table~\ref{tab:data} lists the data. The classifiers are ResNet-18 and ResNet-10~\cite{he2016}, a CNN and a fully connected network (ANN), all with $d=512$; their accuracy on the clean test set is 88.9\%, 79.8\%, 79.3\%, 48.0\%. Two networks predict age from a face: ResNet-18-like (11.3\,M parameters, $d=64$) and ResNet-10-like (11{,}649 parameters, $d=32$).
+
+\begin{table}[t]
+\centering\small
+\caption{Data used for training, calibration and testing.}
+\label{tab:data}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+ & CIFAR-10 & UTKFace\\
+\midrule
+Images used to train the models & 50{,}000 & 30{,}736\\
+Reference (training) images & 10{,}000 & 2{,}000\\
+Labelled calibration images & 5{,}000 & 1{,}000\\
+Separate images for testing & 5{,}000 & 1{,}000\\
+\textbf{Unlabelled images per estimate} & \textbf{100} & \textbf{100}\\
+Noisy test subsets per model & 800 & 800\\
+CIFAR-10-C test subsets per model & 950 & --\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Corruptions.} Four artificial noises (Gaussian, uniform, salt-and-pepper, speckle) are applied at 20 levels. CIFAR-10-C~\cite{hendrycks2019} contains 19 corruptions (noise, blur, weather, digital) at 5 severities.
+
+\paragraph{Protocol.} For every condition we draw 10 subsets of 100 images. When an artificial noise is tested, that noise is excluded from the calibration. CIFAR-10-C is never used for calibration. The actual performance is measured on all test images under the same corruption, and we report the mean absolute error of the estimate, in accuracy points for classification.
+
+\section{From Intrinsic Dimension to FID}
+\label{sec:metrics}
+Our first hypothesis was that corruption changes the intrinsic dimension of the latent space. We tested 2NN~\cite{facco2017}, persistent-homology dimension (PHDim)~\cite{birdal2021}, Magnitude Dimension~\cite{andreeva2023} and the number of principal components that keep 90\% of the variance. We then moved to measures that compare the new images with the training data: the mean distance to the 100 nearest training features (KNN) and FID. All use the same subsets, the same calibration and the same type of curve.
+
+\begin{table*}[t]
+\centering\small
+\caption{Average error of the accuracy estimate (points) from 100 unlabelled images. Best value per row in bold.}
+\label{tab:methods}
+\begin{tabular}{@{}llrrrrrrr@{}}
+\toprule
+ & & \multicolumn{2}{c}{Distance to training data} & Baseline & \multicolumn{4}{c}{Intrinsic dimension}\\
+\cmidrule(lr){3-4}\cmidrule(lr){5-5}\cmidrule(l){6-9}
+Model & Test data & FID & KNN & Confidence & PCA spectrum & 2NN & PHDim & Magnitude\\
+\midrule
+ResNet-18 & artificial noise & \textbf{4.1} & 4.3 & 7.5 & 14.5 & 21.6 & 19.0 & 21.0 \\
+ & CIFAR-10-C & \textbf{3.9} & 8.6 & 8.0 & 11.1 & 28.2 & 26.9 & 22.4 \\
+ResNet-10 & artificial noise & \textbf{2.9} & 8.7 & 23.3 & 7.0 & 9.4 & 9.5 & 25.5 \\
+ & CIFAR-10-C & \textbf{3.1} & 10.2 & 23.4 & 13.2 & 12.4 & 13.9 & 25.1 \\
+CNN & artificial noise & \textbf{3.6} & 19.8 & 8.8 & 5.6 & 19.7 & 20.8 & 19.2 \\
+ & CIFAR-10-C & \textbf{5.5} & 19.2 & 21.2 & 7.1 & 22.9 & 23.8 & 21.7 \\
+ANN & artificial noise & \textbf{2.8} & 5.5 & 5.5 & 3.0 & 3.3 & 5.9 & 6.0 \\
+ & CIFAR-10-C & \textbf{2.0} & 3.1 & 2.5 & 2.3 & 2.5 & 4.1 & 4.3 \\
+\midrule
+\multicolumn{2}{@{}l}{Average} & \textbf{3.5} & 9.9 & 12.5 & 8.0 & 15.0 & 15.5 & 18.1 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Table~\ref{tab:methods} shows the result. FID has the lowest error for every classifier on both types of corruption. The PCA spectrum is the best intrinsic-dimension measure, and 2NN is the best of the three nonlinear estimators on average (15.0 points, against 15.5 for PHDim and 18.1 for Magnitude Dimension). A dimension describes the shape of the new sample alone and ignores where it lies. For ResNet-18, strong Gaussian noise raises the 2NN dimension from 15.6 to 17.7 while a strong loss of contrast lowers it to 8.5, yet both leave an accuracy of about 20\%. One curve cannot serve both. Their FID is 623 and 502, against 64 for clean images. More data do not close the gap: with 1{,}000 images, 2NN still misses by 26.4 points on CIFAR-10-C (ResNet-18), FID by 3.6.
+
+\section{Results}
+\label{sec:results}
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.8\textwidth]{classification_latent_space.png}
+\caption{Latent space of ResNet-18. Corrupted images drift away from the training data or collapse into a smaller region; FID rises and accuracy falls.}
+\label{fig:latent}
+\end{figure*}
+
+\paragraph{Classification.} Figure~\ref{fig:latent} shows the shift that FID measures. The rank correlation between FID and accuracy on CIFAR-10-C is $-0.96$, $-0.95$, $-0.86$, $-0.70$ for ResNet-18, ResNet-10, CNN and ANN. Figure~\ref{fig:cifar} compares estimated and actual accuracy for every CIFAR-10-C corruption. The average error for ResNet-18 is 3.9 points, while assuming no drop would miss by 17.3. The estimates for ResNet-18 are 2.7 points too high on average. Table~\ref{tab:corruption} gives the error by type of corruption.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.72\textwidth]{classification_cifar10c.png}
+\caption{Actual accuracy and the estimate from 100 unlabelled images for the 19 corruptions of CIFAR-10-C (ResNet-18). The calibration used artificial noise only.}
+\label{fig:cifar}
+\end{figure*}
+
+\begin{table}[t]
+\centering\small
+\caption{Error by type of corruption, ResNet-18 (points).}
+\label{tab:corruption}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Corruption & FID & KNN & Conf. & PCA\\
+\midrule
+Gaussian noise & \textbf{2.0} & 2.5 & 7.0 & 9.2 \\
+Uniform noise & \textbf{3.5} & 3.6 & 7.8 & 15.3 \\
+Salt-and-pepper noise & \textbf{4.7} & 5.4 & 8.1 & 16.3 \\
+Speckle noise & 6.4 & \textbf{5.8} & 7.0 & 17.0 \\
+\midrule
+Noise (4 types) & \textbf{4.2} & 7.0 & 10.1 & 12.4 \\
+Blur (5 types) & \textbf{4.4} & 12.1 & 8.8 & 8.0 \\
+Weather (5 types) & \textbf{3.7} & 6.1 & 6.4 & 11.2 \\
+Digital (5 types) & \textbf{3.2} & 8.9 & 7.2 & 12.9 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{One curve for many corruptions.} With 800 noisy subsets of 500 images (4 noises, 200 levels) and ResNet-10, a straight line in logit space,
+\begin{equation}
+\mathrm{logit}(\hat P)=1.103-0.0154\,\FID,
+\end{equation}
+explains the accuracy with $R^2=0.95$. Applied to 95 subsets of CIFAR-10-C it gives an average error of 3.4 points.
+
+\paragraph{Regression.} The same procedure estimates the mean squared error (MSE) of age prediction (Figure~\ref{fig:age}). For the ResNet-18-like network the average error is 72 for a mean MSE of 1{,}267 (6\%), with $R^2=0.99$. KNN distance gives 103 and the best intrinsic-dimension measure 461. The very small ResNet-10-like network has not learned the task well (clean MSE 203), its FID does not follow its error, and the estimate misses by 68\%. FID can only reveal a drop if the model has learned a useful latent space.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.78\textwidth]{regression_artificial_noise.png}
+\caption{Age regression: actual MSE and the estimate from 100 unlabelled images. The noise in each panel was excluded from the calibration.}
+\label{fig:age}
+\end{figure*}
+
+\section{Further Experiments}
+\label{sec:further}
+\paragraph{Number of images.} Table~\ref{tab:images} shows that about 100 images are enough for the ResNets; more images improve the estimate by less than one point. FID itself grows as the sample shrinks: clean images score 14 with 1{,}000 images and 243 with 10. Calibrating with subsets of the same size compensates for this bias, which matters below about 200 images. Ten images then give an error of 7.3 points on CIFAR-10-C, against 30.0 when the curve was calibrated with 1{,}000.
+
+\begin{table}[t]
+\centering\small
+\caption{Error by number of unlabelled images. Classifiers: CIFAR-10-C, points. Age: ResNet-18-like, artificial noise, \% of the mean MSE.}
+\label{tab:images}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Images & 25 & 50 & 100 & 200 & 500 & 1{,}000\\
+\midrule
+ResNet-18 & 5.3 & 4.3 & 3.9 & 3.7 & 3.8 & 3.7 \\
+ResNet-10 & 5.4 & 4.0 & 3.1 & 2.8 & 2.5 & 2.5 \\
+CNN & 7.7 & 7.0 & 5.5 & 4.7 & 4.2 & 3.9 \\
+ANN & 2.8 & 2.0 & 2.0 & 2.0 & 2.1 & 2.2 \\
+\midrule
+Age (\%) & 9.5 & 7.5 & 5.7 & 5.3 & 4.2 & 4.1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Small samples from few classes.} We draw 50 or 100 images from 1, 2, 5 or all 10 classes and estimate the accuracy on those classes. One hundred \emph{clean} images of cars have an FID of 419, against 67 for all classes, so the usual FID reports a strong shift that does not exist. On CIFAR-10-C its error with one class is 33.6 points, worse than assuming no drop at all (18.1). Class-matched FID lowers it to 9.3, and it leaves the error for samples with all classes almost unchanged on CIFAR-10-C (Table~\ref{tab:balance}, Figure~\ref{fig:balance}). Under artificial noise it is less accurate than the usual FID for complete samples of ResNet-10 and the CNN (2.3 and 1.0 points more), so we recommend it only when classes may be missing. Model confidence is slightly better for one class with ResNet-18 (8.4 points) and the ANN (15.2), but it fails for ResNet-10 (30.8) and the CNN (26.1), where class-matched FID gives 12.3 and 12.6. The remaining difficulty is strong artificial noise on a single class (17.7 points): the model then assigns almost all images to a few classes, so the accuracy of one class is close to 0\% or 100\%.
+
+\begin{table}[t]
+\centering\small
+\caption{Samples from few classes, CIFAR-10-C, error in points. M = class-matched FID.}
+\label{tab:balance}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+ & \multicolumn{2}{c}{1 class} & \multicolumn{2}{c}{2 classes} & \multicolumn{2}{c}{10 classes}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(l){6-7}
+Model, images & FID & M & FID & M & FID & M\\
+\midrule
+ResNet-18, 50 & 34.5 & \textbf{9.3} & 23.8 & \textbf{7.5} & 4.2 & \textbf{4.0} \\
+100 & 33.6 & \textbf{9.3} & 23.5 & \textbf{7.0} & 4.1 & \textbf{3.8} \\
+ResNet-10, 50 & 38.7 & \textbf{12.4} & 30.4 & \textbf{10.0} & \textbf{3.9} & 4.7 \\
+100 & 38.5 & \textbf{12.3} & 29.9 & \textbf{9.7} & \textbf{3.2} & 3.3 \\
+CNN, 50 & 37.9 & \textbf{13.6} & 30.5 & \textbf{10.9} & \textbf{6.1} & 7.4 \\
+100 & 38.0 & \textbf{12.6} & 30.5 & \textbf{10.1} & \textbf{5.5} & 5.7 \\
+ANN, 50 & 23.8 & \textbf{17.5} & 13.2 & \textbf{11.2} & 2.2 & \textbf{1.9} \\
+100 & 23.7 & \textbf{16.9} & 13.4 & \textbf{10.6} & 2.0 & \textbf{1.7} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{one_class_estimates.png}
+\caption{Samples of 100 images from one class of CIFAR-10-C (ResNet-18), before and after class matching.}
+\label{fig:balance}
+\end{figure}
+
+\paragraph{What the calibration needs.} With 200 labelled images instead of 5{,}000 the error on CIFAR-10-C is 4.3 instead of 3.8 points. With 500 reference images instead of 10{,}000 it is 4.4 instead of 3.9. A single noise type already gives 4.0 points on average, all four give 3.9.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.78\textwidth]{faces_realistic_corruptions.png}
+\caption{Age model on realistic corruptions, calibrated on artificial noise. The estimate misses the effect of low contrast.}
+\label{fig:faces}
+\end{figure*}
+
+\paragraph{Parts of the method.} Table~\ref{tab:ablation} uses only one term of Eq.~\eqref{eq:fid}, or the ordinary covariance. Full FID is the most accurate on average (3.5 points). The spread term alone is close (3.6) and clearly better for ResNet-18, but worse for ResNet-10 and the CNN. The curve matters more: for ResNet-18 on CIFAR-10-C, a straight line gives an error of 12.7 points and a straight line in logit space 9.7, against 3.9 for the monotone curve. FID keeps growing under strong noise while accuracy levels off, which a straight line cannot follow.
+
+\begin{table}[t]
+\centering\small
+\caption{Parts of FID: error in points, averaged over artificial noise and CIFAR-10-C.}
+\label{tab:ablation}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Distance & R-18 & R-10 & CNN & ANN & Avg.\\
+\midrule
+Full FID & 4.1 & \textbf{3.0} & 4.7 & \textbf{2.4} & \textbf{3.5} \\
+Centre term only & 5.1 & 3.4 & \textbf{4.2} & 3.6 & 4.1 \\
+Spread term only & \textbf{2.5} & 3.8 & 5.6 & \textbf{2.4} & 3.6 \\
+Ordinary covariance & 4.5 & 3.1 & 4.3 & 2.9 & 3.7 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Where the Estimate Fails: Realistic Corruptions of Faces}
+\label{sec:faces}
+We also applied the age model's calibration to brightness, contrast, blur, JPEG compression and pixelation. The errors are far smaller in scale than those under artificial noise, so they are shown separately in Figure~\ref{fig:faces}. The estimate is close for JPEG compression (average error 10 for a mean MSE of 25) and pixelation (4 for 15), too low for brightness and blur, and it fails for contrast (372 for 405). Low-contrast faces are mapped to a region that already contains many training faces, so the distance stays small while the error grows. A distance to the training data cannot reveal such a shift.
+
+\section{Limitations}
+The calibration needs labelled images from the original domain once per model. The new domains studied here are corrupted versions of the original images; new object types were not tested. The age networks were trained on almost all of UTKFace~\cite{zhang2017}, so the clean faces were very likely seen in training, although never in corrupted form. The class-matched variant was tested on CIFAR-10 classes only.
+
+\section{Conclusion}
+The distance between a few new images and the training data in latent space reveals how well a model performs on them. FID is a more reliable signal than intrinsic dimension, nearest-neighbour distance and model confidence. About 100 unlabelled images and a calibration on artificial noise are enough to estimate accuracy within a few points on corruptions that were never seen, and the same idea carries over to regression. Matching the reference to the predicted classes extends the method to samples from only one or two classes, a common situation when images are scarce.
+
+\begin{thebibliography}{99}\footnotesize\setlength\itemsep{0pt}\setlength\parskip{0pt}
+\bibitem{deng2021} W. Deng and L. Zheng. Are labels always necessary for classifier accuracy evaluation? \emph{CVPR}, 2021.
+\bibitem{garg2022} S. Garg, S. Balakrishnan, Z. C. Lipton, B. Neyshabur, H. Sedghi. Leveraging unlabeled data to predict out-of-distribution performance. \emph{ICLR}, 2022.
+\bibitem{roschewitz2023} M. Roschewitz and B. Glocker. Distance matters for improving performance estimation under covariate shift. \emph{ICCV Workshops}, 2023.
+\bibitem{lee2024} T. Lee et al. AETTA: Label-free accuracy estimation for test-time adaptation. \emph{CVPR}, 2024.
+\bibitem{chong2020} M. J. Chong and D. Forsyth. Effectively unbiased FID and Inception Score and where to find them. \emph{CVPR}, 2020.
+\bibitem{ansuini2019} A. Ansuini, A. Laio, J. H. Macke, D. Zoccolan. Intrinsic dimension of data representations in deep neural networks. \emph{NeurIPS}, 2019.
+\bibitem{birdal2021} T. Birdal, A. Lou, L. Guibas, U. \c{S}im\c{s}ekli. Intrinsic dimension, persistent homology and generalization in neural networks. \emph{NeurIPS}, 2021.
+\bibitem{andreeva2023} R. Andreeva, K. Limbeck, B. Rieck, R. Sarkar. Metric space magnitude and generalisation in neural networks. \emph{TAG-ML Workshop at ICML}, 2023.
+\bibitem{facco2017} E. Facco, M. d'Errico, A. Rodriguez, A. Laio. Estimating the intrinsic dimension of datasets by a minimal neighborhood information. \emph{Scientific Reports}, 7, 2017.
+\bibitem{heusel2017} M. Heusel, H. Ramsauer, T. Unterthiner, B. Nessler, S. Hochreiter. GANs trained by a two time-scale update rule converge to a local Nash equilibrium. \emph{NeurIPS}, 2017.
+\bibitem{ledoit2004} O. Ledoit and M. Wolf. A well-conditioned estimator for large-dimensional covariance matrices. \emph{Journal of Multivariate Analysis}, 88(2), 2004.
+\bibitem{he2016} K. He, X. Zhang, S. Ren, J. Sun. Deep residual learning for image recognition. \emph{CVPR}, 2016.
+\bibitem{hendrycks2019} D. Hendrycks and T. Dietterich. Benchmarking neural network robustness to common corruptions and perturbations. \emph{ICLR}, 2019.
+\bibitem{zhang2017} Z. Zhang, Y. Song, H. Qi. Age progression/regression by conditional adversarial autoencoder. \emph{CVPR}, 2017.
+\end{thebibliography}
+\end{document}
