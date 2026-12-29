@@ -1,16 +1,23 @@
-FROM --platform=linux/amd64 python:3.11-slim
+# One image for every machine: it uses an NVIDIA GPU when the container is
+# started with "--gpus all" and the CPU otherwise. The package versions are the
+# ones that produced the published results.
+FROM python:3.14-slim
 
 WORKDIR /workspace
-COPY pyproject.toml requirements.txt README.md ./
-COPY src ./src
-COPY configs ./configs
-COPY scripts ./scripts
 
-RUN python -m pip install --no-cache-dir --upgrade pip \
-    && python -m pip install --no-cache-dir 'numpy<2' scikit-learn Pillow matplotlib gdown \
-    && python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu \
-       torch==2.2.2 torchvision==0.17.2 \
-    && python -m pip install --no-cache-dir --no-deps -e .
+RUN python -m pip install --no-cache-dir numpy==2.6.0 scipy==1.18.1 scikit-learn==1.10.0 matplotlib==3.11.2 Pillow==13.0.0 joblib==1.6.0 pytest \
+    && if [ "$(uname -m)" = "x86_64" ]; then \
+         python -m pip install --no-cache-dir torch==2.16.0 torchvision==0.29.2; \
+       else \
+         python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple torch==2.16.0+cpu torchvision==0.29.2+cpu; \
+       fi
+
+COPY pyproject.toml README.md ./
+COPY src ./src
+COPY scripts ./scripts
+COPY tests ./tests
+RUN python -m pip install --no-cache-dir --no-deps -e .
 
 ENV PYTHONUNBUFFERED=1
-CMD ["python", "-m", "domain_shift.experiments.classification", "--help"]
+VOLUME ["/workspace/data", "/workspace/weights", "/workspace/experiments"]
+ENTRYPOINT ["python", "-W", "ignore", "scripts/run_experiments.py"]

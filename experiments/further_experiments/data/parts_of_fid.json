@@ -1,0 +1,74 @@
+{
+  "ResNet-18": {
+    "fid": {
+      "artificial": 4.346260790175202,
+      "realistic": 3.8911984855072514
+    },
+    "mean_only": {
+      "artificial": 5.289095826297825,
+      "realistic": 4.988756830932612
+    },
+    "covariance_only": {
+      "artificial": 2.5310665852208207,
+      "realistic": 2.5592739587508757
+    },
+    "no_shrinkage": {
+      "artificial": 4.528058209479697,
+      "realistic": 4.490568279301519
+    }
+  },
+  "ResNet-10": {
+    "fid": {
+      "artificial": 2.9149176698002552,
+      "realistic": 3.009998798827904
+    },
+    "mean_only": {
+      "artificial": 3.564478836013865,
+      "realistic": 3.275012997509107
+    },
+    "covariance_only": {
+      "artificial": 3.5653438593734834,
+      "realistic": 4.102915127150132
+    },
+    "no_shrinkage": {
+      "artificial": 3.064683506689518,
+      "realistic": 3.1522460421170138
+    }
+  },
+  "CNN": {
+    "fid": {
+      "artificial": 3.833615677291858,
+      "realistic": 5.483677108680649
+    },
+    "mean_only": {
+      "artificial": 4.2442337134321875,
+      "realistic": 4.158829164001331
+    },
+    "covariance_only": {
+      "artificial": 4.183520065462007,
+      "realistic": 6.9643243694210835
+    },
+    "no_shrinkage": {
+      "artificial": 3.94016876597886,
+      "realistic": 4.671301113621573
+    }
+  },
+  "ANN": {
+    "fid": {
+      "artificial": 2.9155122716444333,
+      "realistic": 1.819777028656571
+    },
+    "mean_only": {
+      "artificial": 3.1688087934889224,
+      "realistic": 4.122058353153005
+    },
+    "covariance_only": {
+      "artificial": 2.9387185927344563,
+      "realistic": 1.8302782320309363
+    },
+    "no_shrinkage": {
+      "artificial": 3.4985313749313436,
+      "realistic": 2.2463299266529213
+    }
+  }
+}

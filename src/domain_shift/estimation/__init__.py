@@ -1,6 +1,5 @@
-"""Performance estimation and calibration helpers."""
+"""Performance estimation from latent-space distances."""
 
-from .performance import fit_accuracy_estimator, fit_mse_estimator, predict_from_metrics
+from .performance import PerformanceEstimator, fit_monotone_curve
 
-__all__ = ["fit_accuracy_estimator", "fit_mse_estimator", "predict_from_metrics"]
-
+__all__ = ["PerformanceEstimator", "fit_monotone_curve"]

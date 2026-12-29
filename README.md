@@ -1,151 +1,269 @@
-# Estimating Model Performance under Domain Shift using Latent-Space Geometry
+# Estimating Model Performance under Domain Shift from Latent-Space Geometry
 
-Research code developed under the guidance of **Prof. Abhirup Ghosh, University of Birmingham**.
+Research under the guidance of **Prof. Abhirup Ghosh, University of Birmingham**.
 
-This project asks whether a model's latent-space distribution shift can estimate its performance on shifted data without retraining the model.
+A trained model meets images from a new domain. Nobody has labelled them, and there are only a few. **How accurate will the model be on them?**
 
-## Why this is useful
+This project answers that question by measuring how far the new images lie from the training data in the model's latent space. The model is not retrained and the new images need no labels. From only **100 unlabelled images**:
 
-Labels are often unavailable when a deployed model encounters a new domain. A calibrated latent-space metric gives a fast warning that expected accuracy or regression quality is falling, using only the incoming inputs and the model's saved representation. This can support monitoring, dataset triage, and decisions about when labeled evaluation or adaptation is needed. The calibration itself is learned from labeled source-domain experiments; it is not a claim that labels are never needed.
+| Task | Result on corruptions that the method never saw during calibration |
+|:--|:--|
+| Classification (CIFAR-10-C, ResNet-18) | accuracy estimated within **3.9 points** on average, where the actual accuracy ranges from 20% to 88% |
+| Regression (age from faces, artificial noise) | the estimate misses the mean squared error (MSE) by only **6%** on average, R² = 0.99 |
+| Samples with images from **one class only** | usual FID misses by 34 points; our **class-matched FID** misses by **9** |
 
-## Research question
+![Estimated and actual accuracy for the 19 CIFAR-10-C corruptions](experiments/classification/figures/resnet-18_cifar10c.png)
 
-Can Frechet Inception Distance (FID), measured between clean and shifted penultimate-layer features, predict classification accuracy and regression error as corruption increases?
+📄 The full write-up is in the [research report](report/main.pdf). All experiments, plots and data are in [`experiments/`](experiments/README.md).
 
-## Methodology
+---
 
-- Load the trained ResNet checkpoint; no model retraining is required.
-- Extract penultimate-layer features from a fixed CIFAR-10 evaluation sample.
-- Add Gaussian corruption at 11 levels from 0.0 to 1.0.
-- Compute FID against the clean feature distribution and measure accuracy.
-- Fit a degree-one FID calibration on alternating levels and evaluate it on held-out levels.
+## 1. The Problem
 
-The wider study also investigates 2NN, PHDim, PCA spectrum dimension, MMD, and Wasserstein distance. These are organized under [`results/experiments/`](results/experiments/); FID remains the only headline figure here.
+A model is trained on a large dataset and then deployed. The images it receives there can be different: a noisier sensor, fog, blur, stronger compression. This is **domain shift**. Accuracy drops, and nothing warns us, because the new images have no labels to check against.
 
-## Main finding
+Collecting and labelling a large test set for every new domain is slow and expensive. Often only a handful of images exists. So the core of the problem is the small number of images:
 
-FID increases as the input distribution moves away from the clean domain, while classification accuracy decreases. The final Gaussian sweep gives a held-out MAE of **3.52 percentage points**, RMSE **4.21 percentage points**, and R² **0.973**. The full sweep has Pearson correlation **−0.989**.
+> **Can the distance between a few new images and the training data, measured in latent space, tell us how well the model will perform on the new domain?**
 
-### FID classification plots
+---
 
-The final FID result is shown separately for each artificial-noise family. Each plot compares measured accuracy with FID-predicted accuracy over 11 noise levels from 0 to 1.
+## 2. Data
 
-| Gaussian | Uniform |
-|---|---|
-| ![FID Gaussian classification accuracy](results/experiments/fid/figures/gaussian/accuracy.png) | ![FID Uniform classification accuracy](results/experiments/fid/figures/uniform/accuracy.png) |
+| | Classification | Regression |
+|:--|:--|:--|
+| Dataset | CIFAR-10: 10 classes, 32 × 32 pixels | UTKFace: age prediction, 224 × 224 pixels |
+| **Images the models were trained on** | **50,000** (5,000 per class) | **30,736** |
+| Training images used as the reference | 10,000 | 2,000 |
+| Labelled images for calibration | 5,000 | 1,000 |
+| Images for testing the estimates | another 5,000 | another 1,000 |
+| **Images behind each estimate** | **100**, unlabelled | **100**, unlabelled |
+| Test subsets per model | 800 with artificial noise, 950 from CIFAR-10-C | 800 with artificial noise |
+| Models | ResNet-18, ResNet-10, CNN, ANN | ResNet-18-like, ResNet-10-like |
 
-| Salt-and-pepper | Speckle |
-|---|---|
-| ![FID salt-and-pepper classification accuracy](results/experiments/fid/figures/salt_and_pepper/accuracy.png) | ![FID speckle classification accuracy](results/experiments/fid/figures/speckle/accuracy.png) |
+**Artificial noise** (Gaussian, uniform, salt-and-pepper, speckle) is added at 20 levels. It is used to learn the relation between distance and performance. **CIFAR-10-C** is a public benchmark with 19 realistic corruptions at 5 severities: noise, blur, weather and digital effects. It is used only for testing.
 
-### FID regression plots
+---
 
-For regression, the target is mean squared error rather than accuracy. These plots use the completed 400-row FID/MSE ResNet-18 notebook output and show the measured error alongside the FID-predicted error for each noise family.
+## 3. Method
 
-| Gaussian | Uniform |
-|---|---|
-| ![FID Gaussian regression error](results/experiments/fid/figures/gaussian/error.png) | ![FID Uniform regression error](results/experiments/fid/figures/uniform/error.png) |
+1. **Reference.** Pass training images through the model and keep the output of the layer before the prediction. These are the latent features.
+2. **Distance.** Do the same for a few new images and measure how far they lie from the training features.
+3. **Calibration.** Add artificial noise to labelled images of the original domain, take many small subsets, and learn how accuracy falls as the distance grows.
+4. **Estimate.** For a new domain, measure the distance of its few unlabelled images and read the expected accuracy from the curve.
 
-| Salt-and-pepper | Speckle |
-|---|---|
-| ![FID salt-and-pepper regression error](results/experiments/fid/figures/salt_and_pepper/error.png) | ![FID speckle regression error](results/experiments/fid/figures/speckle/error.png) |
+A noise type that is being tested is always left out of the calibration, and CIFAR-10-C is never used for calibration.
 
-The exact classification records and summaries are in [`results/metrics/`](results/metrics/), while the per-noise FID results are in [`results/experiments/fid/`](results/experiments/fid/).
+---
 
-### What the 800 points in the earlier plot mean
+## 4. What Was Tried: from Intrinsic Dimension to FID
 
-That earlier notebook plot is not an 800-point CIFAR-10 test set. It pooled **800 evaluated noisy subsets** from the artificial-noise calibration experiment: each point is one subset/noise-type/noise-level measurement with one FID value and one measured accuracy. The notebook then removed outliers using an IQR rule; in the shown run, all 800 remained. It fitted `logit(accuracy)` against FID, so the plot is a pooled calibration relationship rather than the 11-point final Gaussian sweep used here.
+The first idea was that corruption changes the **intrinsic dimension** of the latent space, meaning the number of directions in which the features really vary. Four such measures were tested. They do react to corruption, but not in the same way every time: with ResNet-18, strong Gaussian noise raises the 2NN dimension from 15.6 to 17.7 and a strong loss of contrast lowers it to 8.5, although both leave an accuracy of 20%. So dimension alone does not give a reliable estimate. Measuring the **distance to the training data** worked much better, and FID worked best.
 
-## Method comparison
+| Step | Method | What it measures | Average error (points) |
+|:--|:--|:--|--:|
+| 1. Intrinsic dimension | PCA spectrum | directions needed to keep 90% of the variance | 8.0 |
+| 1. Intrinsic dimension | 2NN | intrinsic dimension from the two nearest neighbours | 15.0 |
+| 1. Intrinsic dimension | PHDim | intrinsic dimension from persistent homology | 15.5 |
+| 1. Intrinsic dimension | Magnitude Dimension | how the effective number of points grows with scale | 18.1 |
+| 2. Distance to the training data | KNN distance | average distance to the 100 nearest training images | 9.9 |
+| 2. Distance to the training data | **FID** | difference in centre and spread from the training data | **3.5** |
+| Baseline | Model confidence | the model's average top probability | 12.5 |
 
-The table reports held-out classification prediction MAE from the committed 11-level comparison sweep. Regression is shown separately in the FID plots above because its error is measured in MSE units rather than percentage points.
+*Average over four classifiers, artificial noise and CIFAR-10-C, 100 images per estimate. Lower is better.*
 
-| Method | Gaussian classification MAE (%) | Uniform classification MAE (%) | Salt-and-pepper classification MAE (%) | Speckle classification MAE (%) |
-|---|---:|---:|---:|---:|
-| FID | 3.18 | 4.99 | 7.52 | 4.43 |
-| Wasserstein | 4.77 | 5.84 | 2.96 | 9.23 |
-| MMD | 20.08 | 23.55 | 7.04 | 21.36 |
-| 2NN | 19.66 | 47.39 | 18.84 | 30.13 |
-| PHDim | 43.59 | 17.64 | 12.20 | 25.36 |
-| PCA spectrum | 7.31 | 7.88 | 11.59 | 22.48 |
+2NN was the best of the three nonlinear dimension estimators, and the PCA spectrum was the best dimension measure overall. More images do not close the gap: with 1,000 images, 2NN still misses by 26 points on CIFAR-10-C with ResNet-18, and FID by 4.
 
-Run every classification methodology and regenerate the table and per-method plots with:
+![Error of intrinsic dimension and FID by number of images](experiments/further_experiments/figures/intrinsic_dimension.png)
 
-```bash
-python scripts/run_experiments.py \
-  --checkpoint weights/Resnet18_CIFAR10_88.88%.pth \
-  --data-root data/cifar10 --noise-points 11 --noise-images 500 \
-  --geometry-images 100 --device auto
-```
+---
 
-Each methodology has its own folder with raw results, a summary, and one actual-versus-predicted plot per noise type. The comparison outputs are in [`results/experiments/`](results/experiments/).
+## 5. Why Distance in Latent Space Works
 
-The regression adapter in `scripts/run_experiments.py` regenerates the FID/MSE rows and all four per-noise regression plots from the supplied notebook.
+Grey points are training images. Blue points are 100 new images. The arrow shows how far their centre moved.
 
-## Reproduce the final result
+![Latent space of ResNet-18 for clean, noisy and CIFAR-10-C images](experiments/classification/figures/resnet-18_latent_space.png)
 
-Build the small CPU image:
-
-```bash
-docker build --platform linux/amd64 -t domain-shift-research:local .
-```
-
-Run the sweep. The command downloads the public Google Drive weights folder only when the checkpoint is missing:
-
-```bash
-docker run --rm --platform linux/amd64 \
-  -v "$PWD/data:/workspace/data" \
-  -v "$PWD/results:/workspace/results" \
-  -v "$PWD/weights:/workspace/weights" \
-  domain-shift-research:local sh -lc '
-    checkpoint="/workspace/weights/Resnet18_CIFAR10_88.88%.pth"
-    if [ ! -f "$checkpoint" ]; then
-      gdown --folder "https://drive.google.com/drive/folders/1uyo9pKfZ4564fBdfSgCNUIb_l91LMmJI?usp=sharing" -O /workspace/weights
-      checkpoint="$(find /workspace/weights -name "Resnet18_CIFAR10_88.88%.pth" -print -quit)"
-    fi
-    test -n "$checkpoint"
-    python scripts/run_fid_noise_experiment.py \
-      --checkpoint "$checkpoint" --data-root data/cifar10 --output-dir results/metrics \
-      --result-stem fid_gaussian --noise-points 11 --noise-images 500 \
-      --batch-size 128 --workers 0 --device auto
-    python scripts/plot_fid_results.py results/metrics/fid_gaussian.jsonl
-  '
-```
-
-The code selects CUDA, then Apple MPS, then CPU when `--device auto` is used. Docker defaults to CPU for portability.
-
-To run all six classification methodologies in one pass inside Docker, use the same checkpoint and mounts with:
-
-```bash
-docker run --rm --platform linux/amd64 \
-  -v "$PWD/data:/workspace/data" \
-  -v "$PWD/results:/workspace/results" \
-  -v "$PWD/weights:/workspace/weights" \
-  domain-shift-research:local \
-  python scripts/run_experiments.py \
-    --checkpoint /workspace/weights/Resnet18_CIFAR10_88.88%.pth \
-    --data-root /workspace/data/cifar10 --output-dir /workspace/results/experiments \
-    --noise-points 11 --noise-images 500 --geometry-images 100 --device auto
-```
-
-## Repository layout
+Clean images cover the same area as the training data. As corruption grows, the images drift away and collapse into a small region, and accuracy falls with them. **FID** (Fréchet Inception Distance) measures both effects:
 
 ```text
-src/domain_shift/                    Core data, model, feature, and metric code
-scripts/run_fid_noise_experiment.py  Final FID sweep
-scripts/run_experiments.py            All classification methodology sweeps
-scripts/plot_fid_results.py           Research-style FID regression plot
-results/metrics/                     Final JSONL, CSV, and summary
-results/figures/                     Final headline figure
-results/experiments/<method>/        Per-method results and plots
-results/experiments/comparison.*     Cross-method MAE table
-weights/                             Local weights; binaries stay out of Git
-tests/                               Deterministic metric tests
+FID  =  ‖ μ_train − μ_new ‖²   +   Tr( Σ_train + Σ_new − 2 (Σ_train · Σ_new)^½ )
+        how far the centre moved    how much the spread and shape changed
+
+estimated accuracy  =  f( FID )     f is a falling curve learned from artificial noise
 ```
 
-## Verification
+Here μ is the mean and Σ the covariance of the latent features. With few images the covariance is unreliable, so a Ledoit-Wolf estimate is used.
+
+---
+
+## 6. Results
+
+### Classification
+
+Each dot is a separate subset of 100 images. The larger its FID, the lower its accuracy.
+
+![FID against accuracy for four classifiers](experiments/classification/figures/fid_vs_performance.png)
+
+The estimate follows the actual accuracy as noise increases, although the noise in each panel was left out of the calibration. The figure at the top of this page shows the same for CIFAR-10-C.
+
+![Estimated and actual accuracy under artificial noise](experiments/classification/figures/resnet-18_artificial_noise.png)
+
+| Model | Accuracy on clean images | Error, artificial noise | Error, CIFAR-10-C | CIFAR-10-C error if no drop is assumed |
+|:--|--:|--:|--:|--:|
+| ResNet-18 | 88.9% | **4.1** | **3.9** | 17.3 |
+| ResNet-10 | 79.8% | **2.9** | **3.1** | 18.1 |
+| CNN | 79.3% | **3.6** | **5.5** | 15.2 |
+| ANN | 48.0% | **2.8** | **2.0** | 2.6 |
+
+*Errors are average gaps in accuracy points.*
+
+### Regression
+
+The same method estimates the error of a model that predicts age from a face. Again, distance and error grow together.
+
+![Latent space of the age model](experiments/regression/figures/resnet-18-like_latent_space.png)
+
+![FID against MSE for two age models](experiments/regression/figures/fid_vs_performance.png)
+
+![Estimated and actual MSE under artificial noise](experiments/regression/figures/resnet-18-like_artificial_noise.png)
+
+The average miss is 72 for an average MSE of 1,267. The method needs a reasonably good model: for the ResNet-10-like network, which has only 11,649 parameters, it misses by 68%.
+
+---
+
+## 7. Very Few Images, and Images from Few Classes
+
+**How few images are enough?** About 100 for most models. Average error of the estimate:
+
+| Number of unlabelled images | 25 | 50 | 100 | 200 | 500 | 1,000 |
+|:--|--:|--:|--:|--:|--:|--:|
+| ResNet-18, CIFAR-10-C (points) | 5.3 | 4.3 | 3.9 | 3.7 | 3.8 | 3.7 |
+| ResNet-10, CIFAR-10-C (points) | 5.4 | 4.0 | 3.1 | 2.8 | 2.5 | 2.5 |
+| CNN, CIFAR-10-C (points) | 7.7 | 7.0 | 5.5 | 4.7 | 4.2 | 3.9 |
+| ANN, CIFAR-10-C (points) | 2.8 | 2.0 | 2.0 | 2.0 | 2.1 | 2.2 |
+| Age model, artificial noise (% of the mean MSE) | 9% | 8% | 6% | 5% | 4% | 4% |
+
+FID itself rises when there are fewer images: clean data scores 14 with 1,000 images and 243 with 10. Small samples therefore need a calibration with subsets of the same size. With this rule, even 10 images give an average error of 7.3 points on CIFAR-10-C. With a curve learned from 1,000-image subsets, the error is 30 points.
+
+**What if the few images come from only one or two classes?** The usual FID fails. It takes the missing classes for a shift: 100 *clean* images of cars have an FID of 419, against 67 for clean images of all classes.
+
+**Class-matched FID** solves most of this. The model's own predictions show which classes are present, and the training data is re-weighted to the same mix before measuring the distance. The new images still need no labels.
+
+![Error by number of classes in the sample](experiments/further_experiments/figures/class_balance.png)
+
+| Classes in the sample | FID, 50 images | Class-matched FID, 50 images | FID, 100 images | Class-matched FID, 100 images |
+|:--|--:|--:|--:|--:|
+| 1 | 34.5 | **9.3** | 33.6 | **9.3** |
+| 2 | 23.8 | **7.5** | 23.5 | **7.0** |
+| 5 | 7.8 | **5.3** | 8.0 | **4.8** |
+| 10 (all) | 4.2 | **4.0** | 4.1 | **3.8** |
+
+*ResNet-18 on CIFAR-10-C, average error in accuracy points.*
+
+Class matching helps all four classifiers. With one class, the model's own confidence is slightly better for ResNet-18 (8.4 points against 9.3), but it fails for ResNet-10 (31 against 12) and the CNN (26 against 13). Strong artificial noise on a single class remains difficult.
+
+More in [further experiments](experiments/further_experiments/README.md): 200 labelled calibration images are almost as good as 5,000 (4.3 against 3.8 points), and one noise type already gives 4.0 points.
+
+---
+
+## 8. Comparison by Corruption Type
+
+ResNet-18, 100 images per estimate, average error in accuracy points. The best value in each row is bold.
+
+| Corruption | FID | KNN distance | Confidence | PCA spectrum | 2NN | PHDim | Magnitude Dim. |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| Gaussian noise | **2.0** | 2.5 | 7.0 | 9.2 | 22.8 | 18.2 | 16.6 |
+| Uniform noise | **3.5** | 3.6 | 7.8 | 15.3 | 23.0 | 20.2 | 21.0 |
+| Salt-and-pepper noise | **4.7** | 5.4 | 8.1 | 16.3 | 21.6 | 21.7 | 29.4 |
+| Speckle noise | 6.4 | **5.8** | 7.0 | 17.0 | 19.2 | 16.1 | 16.9 |
+| CIFAR-10-C noise (4 types) | **4.2** | 7.0 | 10.1 | 12.4 | 16.4 | 16.6 | 14.7 |
+| CIFAR-10-C blur (5 types) | **4.4** | 12.1 | 8.8 | 8.0 | 27.7 | 28.9 | 19.5 |
+| CIFAR-10-C weather (5 types) | **3.7** | 6.1 | 6.4 | 11.2 | 31.9 | 27.8 | 29.2 |
+| CIFAR-10-C digital (5 types) | **3.2** | 8.9 | 7.2 | 12.9 | 34.5 | 32.4 | 24.7 |
+| **All artificial noise** | **4.1** | 4.3 | 7.5 | 14.5 | 21.6 | 19.0 | 21.0 |
+| **All CIFAR-10-C** | **3.9** | 8.6 | 8.0 | 11.1 | 28.2 | 26.9 | 22.4 |
+
+Age model (ResNet-18-like), average error in MSE:
+
+| Noise | Mean actual MSE | FID | KNN distance | Magnitude Dim. | 2NN | PHDim | PCA spectrum |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| Gaussian | 1,356 | **54** | 71 | 410 | 475 | 708 | 793 |
+| Uniform | 818 | **50** | 79 | 460 | 514 | 660 | 749 |
+| Salt-and-pepper | 1,946 | **128** | 154 | 489 | 729 | 1,047 | 1,097 |
+| Speckle | 948 | **56** | 106 | 485 | 518 | 565 | 556 |
+| **All artificial noise** | 1,267 | **72** | 103 | 461 | 559 | 745 | 799 |
+
+Tables for every model and all 19 corruptions: [classification](experiments/classification/data/comparison.md), [regression](experiments/regression/data/comparison.md).
+
+---
+
+## 9. Limitations
+
+- Calibration needs labelled images from the **original** domain once for each model. The new domain needs none.
+- The new domains tested here are corrupted versions of the original images. New object types were not tested.
+- For regression, the estimate holds for artificial noise. It did not hold for every realistic corruption: for low-contrast faces the error stayed hidden. The report covers this separately.
+- The age models were trained on almost all of UTKFace, so the test faces were very likely seen in clean form during training.
+
+---
+
+## 10. Run It
+
+The first run downloads the datasets and the trained weights (about 3.5 GB), checks them, and runs every experiment. It uses an NVIDIA GPU if one is available and the CPU otherwise.
 
 ```bash
-python -m pip install -e ".[test]"
-PYTHONPATH=src pytest
+git clone https://github.com/akshaankhan2004/latent-space-domain-shift-research.git
+cd latent-space-domain-shift-research
+docker build -t domain-shift-research .
 ```
+
+With an NVIDIA GPU ([Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) needed):
+
+```bash
+docker run --rm --init --gpus all -v "$PWD/data:/workspace/data" -v "$PWD/weights:/workspace/weights" -v "$PWD/experiments:/workspace/experiments" domain-shift-research
+```
+
+On the CPU:
+
+```bash
+docker run --rm --init -v "$PWD/data:/workspace/data" -v "$PWD/weights:/workspace/weights" -v "$PWD/experiments:/workspace/experiments" domain-shift-research
+```
+
+Add `--quick` at the end for a small check of the installation. Without Docker (Python 3.11 or newer):
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+python -m pip install -e ".[test]"
+python scripts/run_experiments.py
+```
+
+| Data and weights | Source |
+|:--|:--|
+| CIFAR-10 | [University of Toronto](https://www.cs.toronto.edu/~kriz/cifar.html) |
+| CIFAR-10-C | [Zenodo](https://zenodo.org/records/2535967) |
+| UTKFace | [Kaggle](https://www.kaggle.com/datasets/jangedoo/utkface-new) |
+| Trained weights | [Google Drive](https://drive.google.com/drive/folders/1uyo9pKfZ4564fBdfSgCNUIb_l91LMmJI?usp=sharing) |
+
+**Use it on your own model:**
+
+```python
+from domain_shift.estimation import PerformanceEstimator
+
+estimator = PerformanceEstimator(training_features)          # latent features, one row per image
+estimator.calibrate(noisy_subsets, measured_accuracy)        # small labelled subsets with artificial noise
+estimator.predict(new_features)                              # a few unlabelled images
+```
+
+---
+
+## 11. Repository
+
+```text
+experiments/      every experiment with its plots, data and a short explanation
+report/           the research report (PDF and LaTeX)
+src/domain_shift/ data, models, metrics, estimator, experiments, plots
+scripts/          run_experiments.py runs everything, download_data.py only downloads
+tests/            automated checks
+```
+
+**References.** CIFAR-10 (Krizhevsky, 2009); CIFAR-10-C (Hendrycks and Dietterich, ICLR 2019); UTKFace (Zhang et al., CVPR 2017); FID (Heusel et al., NeurIPS 2017). Deng and Zheng (CVPR 2021) relate Fréchet distance to classifier accuracy for whole test sets with the same classes as the training data. This project goes further to very small samples, samples with few classes, regression, and a comparison with intrinsic dimension.

@@ -1,0 +1,236 @@
+{
+  "ResNet-18-like": {
+    "subset_size": 100,
+    "mean_actual": {
+      "gaussian": 1356.4790988495,
+      "uniform": 817.7346776632357,
+      "salt_and_pepper": 1946.317078631059,
+      "speckle": 947.8900276155
+    },
+    "error": {
+      "fid": {
+        "gaussian": 54.38235781207986,
+        "uniform": 50.02833340087623,
+        "salt_and_pepper": 128.29055599452778,
+        "speckle": 55.69573934246064
+      },
+      "knn_distance": {
+        "gaussian": 71.29145179449723,
+        "uniform": 79.48792364549756,
+        "salt_and_pepper": 153.71241702704924,
+        "speckle": 106.47892525304447
+      },
+      "pca_spectrum": {
+        "gaussian": 792.5274938977154,
+        "uniform": 749.2996804283384,
+        "salt_and_pepper": 1097.4279147624381,
+        "speckle": 556.3732810330571
+      },
+      "magnitude_dimension": {
+        "gaussian": 409.5917304951694,
+        "uniform": 459.7735326001153,
+        "salt_and_pepper": 488.80425558017515,
+        "speckle": 485.1037734025907
+      },
+      "twonn": {
+        "gaussian": 474.9322678631569,
+        "uniform": 514.4746909959297,
+        "salt_and_pepper": 729.3573711100244,
+        "speckle": 518.0600624161505
+      },
+      "phdim": {
+        "gaussian": 707.7117543591381,
+        "uniform": 660.0608283257013,
+        "salt_and_pepper": 1046.5534750559711,
+        "speckle": 565.1871360807752
+      }
+    },
+    "artificial": {
+      "subsets": 800,
+      "mean_actual": 1267.1052206898237,
+      "error": {
+        "fid": 72.09924663748612,
+        "knn_distance": 102.74267943002215,
+        "pca_spectrum": 798.9070925303873,
+        "magnitude_dimension": 460.81832301951266,
+        "twonn": 559.2060980963154,
+        "phdim": 744.8782984553965
+      },
+      "fid_pearson": 0.994704270043082,
+      "fid_spearman": 0.9940147797105935,
+      "prediction_r2": 0.9851346937259827,
+      "fid_error_by_images": {
+        "25": 119.82638408063784,
+        "50": 95.08096320279816,
+        "100": 72.09924663748612,
+        "200": 66.67071968288579,
+        "500": 53.756870018447664,
+        "1000": 52.35176401578762
+      }
+    },
+    "clean_mse": 9.2581445719398,
+    "feature_dimensions": 64,
+    "config": {
+      "noise_levels": 20,
+      "subset_size": 100,
+      "subsets_per_condition": 10,
+      "sweep_sizes": [
+        25,
+        50,
+        200,
+        500,
+        1000
+      ],
+      "sweep_subsets": 5,
+      "cifar_reference": 10000,
+      "cifar_pool": 5000,
+      "face_reference": 2000,
+      "face_pool": 1000,
+      "balance_sizes": [
+        50,
+        100
+      ],
+      "balance_subsets": 5,
+      "sample_sizes": [
+        10,
+        25,
+        50,
+        100,
+        200,
+        500,
+        1000
+      ],
+      "reference_sizes": [
+        500,
+        1000,
+        2000,
+        5000
+      ],
+      "calibration_sizes": [
+        200,
+        500,
+        1000,
+        2000,
+        5000
+      ],
+      "seed": 0
+    }
+  },
+  "ResNet-10-like": {
+    "subset_size": 100,
+    "mean_actual": {
+      "gaussian": 1219.1586252602356,
+      "uniform": 1185.0137551004436,
+      "salt_and_pepper": 4953.899777722019,
+      "speckle": 722.218344264972
+    },
+    "error": {
+      "fid": {
+        "gaussian": 552.8997395144357,
+        "uniform": 328.10605909755895,
+        "salt_and_pepper": 3716.733101021555,
+        "speckle": 913.7969392041268
+      },
+      "knn_distance": {
+        "gaussian": 753.004647693206,
+        "uniform": 331.18188939657585,
+        "salt_and_pepper": 3749.287693382094,
+        "speckle": 1593.7952304261341
+      },
+      "pca_spectrum": {
+        "gaussian": 1077.7311094833294,
+        "uniform": 566.2167360488611,
+        "salt_and_pepper": 3773.3707933897676,
+        "speckle": 730.9511620119744
+      },
+      "magnitude_dimension": {
+        "gaussian": 1182.9983919451902,
+        "uniform": 1161.0611762076942,
+        "salt_and_pepper": 4072.057431312136,
+        "speckle": 1513.404657925294
+      },
+      "twonn": {
+        "gaussian": 1146.089399118956,
+        "uniform": 1241.6450537849298,
+        "salt_and_pepper": 4130.717692839339,
+        "speckle": 1416.624411021807
+      },
+      "phdim": {
+        "gaussian": 802.7588980866097,
+        "uniform": 887.5110067704366,
+        "salt_and_pepper": 4031.133687553613,
+        "speckle": 804.742397394785
+      }
+    },
+    "artificial": {
+      "subsets": 800,
+      "mean_actual": 2020.0726255869176,
+      "error": {
+        "fid": 1377.8839597094193,
+        "knn_distance": 1606.8173652245025,
+        "pca_spectrum": 1537.0674502334832,
+        "magnitude_dimension": 1982.3804143475784,
+        "twonn": 1983.769139191258,
+        "phdim": 1631.536497451361
+      },
+      "fid_pearson": 0.7612273029705653,
+      "fid_spearman": 0.7319531905518603,
+      "prediction_r2": -0.08785649986089861,
+      "fid_error_by_images": {
+        "25": 1437.5393703641128,
+        "50": 1389.0463476791097,
+        "100": 1377.8839597094193,
+        "200": 1360.732815800456,
+        "500": 1356.2994764107766,
+        "1000": 1367.0980340956937
+      }
+    },
+    "clean_mse": 202.7397433795235,
+    "feature_dimensions": 32,
+    "config": {
+      "noise_levels": 20,
+      "subset_size": 100,
+      "subsets_per_condition": 10,
+      "sweep_sizes": [
+        25,
+        50,
+        200,
+        500,
+        1000
+      ],
+      "sweep_subsets": 5,
+      "cifar_reference": 10000,
+      "cifar_pool": 5000,
+      "face_reference": 2000,
+      "face_pool": 1000,
+      "balance_sizes": [
+        50,
+        100
+      ],
+      "balance_subsets": 5,
+      "sample_sizes": [
+        10,
+        25,
+        50,
+        100,
+        200,
+        500,
+        1000
+      ],
+      "reference_sizes": [
+        500,
+        1000,
+        2000,
+        5000
+      ],
+      "calibration_sizes": [
+        200,
+        500,
+        1000,
+        2000,
+        5000
+      ],
+      "seed": 0
+    }
+  }
+}

@@ -1,29 +1,23 @@
+# Python
 __pycache__/
 *.py[cod]
-.pytest_cache/
-.mypy_cache/
-.ruff_cache/
-.venv/
-dist/
-build/
 *.egg-info/
+.pytest_cache/
+.venv/
 
-# User-provided source archive is preserved locally but is not packaged by default.
-original_source/
-data/
-results/*
-!results/README.md
-!results/figures/
-!results/figures/*.png
-!results/experiments/
-!results/experiments/**
-!results/metrics/
-!results/metrics/*.jsonl
-!results/metrics/*.csv
-!results/metrics/*.json
-checkpoints/
-weights/
+# Downloaded data and weights
+/data/
+/weights/
 
-# Notebook and OS noise.
+# Local copies of the original notebooks and quick check runs
+/original_source/
+/experiments/quick/
+
+# Notebooks, LaTeX and macOS
 .ipynb_checkpoints/
 .DS_Store
+*.aux
+*.log
+*.out
+*.bbl
+*.blg

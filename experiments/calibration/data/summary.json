@@ -1,0 +1,11 @@
+{
+  "model": "ResNet-10",
+  "intercept": 1.1031097638015452,
+  "slope": -0.015353116869191054,
+  "calibration_subsets": 800,
+  "calibration_r2": 0.9498851949398491,
+  "cifar10c_subsets": 95,
+  "cifar10c_r2": 0.9351161519150444,
+  "cifar10c_mean_absolute_error": 0.033853075660514965,
+  "cifar10c_relative_error": 0.05457023429173181
+}

@@ -1,2 +1,1 @@
-"""Command-line research experiment entry points."""
-
+"""The experiments of the study."""

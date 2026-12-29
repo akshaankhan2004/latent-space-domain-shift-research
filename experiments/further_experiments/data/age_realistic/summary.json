@@ -1,0 +1,126 @@
+{
+  "ResNet-18-like": {
+    "subset_size": 100,
+    "mean_actual": {
+      "brightness": 87.93869801449226,
+      "contrast": 405.05942515855537,
+      "gaussian_blur": 93.05532793025787,
+      "jpeg_compression": 25.315085864767052,
+      "pixelate": 15.029725019754894
+    },
+    "error": {
+      "fid": {
+        "brightness": 65.29542186884994,
+        "contrast": 372.48411292367746,
+        "gaussian_blur": 55.72188269256386,
+        "jpeg_compression": 9.98156256024586,
+        "pixelate": 3.89763727123363
+      },
+      "knn_distance": {
+        "brightness": 74.81134326559767,
+        "contrast": 259.3191183724428,
+        "gaussian_blur": 81.52638492371094,
+        "jpeg_compression": 12.225039691737074,
+        "pixelate": 5.920240404070099
+      },
+      "pca_spectrum": {
+        "brightness": 1161.0613585359504,
+        "contrast": 843.9406313918875,
+        "gaussian_blur": 1155.9447286201848,
+        "jpeg_compression": 1223.6849706856756,
+        "pixelate": 1233.9703315306876
+      },
+      "magnitude_dimension": {
+        "brightness": 947.430790430309,
+        "contrast": 742.0149879343903,
+        "gaussian_blur": 631.9199744536714,
+        "jpeg_compression": 717.9106015916278,
+        "pixelate": 648.0656470655141
+      },
+      "twonn": {
+        "brightness": 790.3088079156354,
+        "contrast": 762.5406703029998,
+        "gaussian_blur": 874.694793171436,
+        "jpeg_compression": 786.2236037125824,
+        "pixelate": 804.5533057531732
+      },
+      "phdim": {
+        "brightness": 993.3856522525707,
+        "contrast": 639.9986301337705,
+        "gaussian_blur": 907.0868336018985,
+        "jpeg_compression": 848.2620947330105,
+        "pixelate": 829.5571104534445
+      }
+    },
+    "realistic": {
+      "subsets": 250,
+      "mean_actual": 125.27965239756548,
+      "error": {
+        "fid": 101.47612346331417,
+        "knn_distance": 86.76042533151173,
+        "pca_spectrum": 1123.720404152877,
+        "magnitude_dimension": 737.4684002951025,
+        "twonn": 803.6642361711654,
+        "phdim": 843.6580642349389
+      },
+      "fid_pearson": 0.4166422490122734,
+      "fid_spearman": 0.5888868621897949,
+      "prediction_r2": -0.20008159236617007,
+      "fid_error_by_images": {
+        "25": 103.04553828666272,
+        "50": 102.54365423267654,
+        "100": 101.47612346331417,
+        "200": 101.4153599306612,
+        "500": 98.37245741618304,
+        "1000": 99.95192140796608
+      }
+    },
+    "clean_mse": 9.2581445719398,
+    "feature_dimensions": 64,
+    "config": {
+      "noise_levels": 20,
+      "subset_size": 100,
+      "subsets_per_condition": 10,
+      "sweep_sizes": [
+        25,
+        50,
+        200,
+        500,
+        1000
+      ],
+      "sweep_subsets": 5,
+      "cifar_reference": 10000,
+      "cifar_pool": 5000,
+      "face_reference": 2000,
+      "face_pool": 1000,
+      "balance_sizes": [
+        50,
+        100
+      ],
+      "balance_subsets": 5,
+      "sample_sizes": [
+        10,
+        25,
+        50,
+        100,
+        200,
+        500,
+        1000
+      ],
+      "reference_sizes": [
+        500,
+        1000,
+        2000,
+        5000
+      ],
+      "calibration_sizes": [
+        200,
+        500,
+        1000,
+        2000,
+        5000
+      ],
+      "seed": 0
+    }
+  }
+}

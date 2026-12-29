@@ -1,0 +1,97 @@
+{
+  "reference_images": {
+    "500": {
+      "artificial": 4.167436219766678,
+      "realistic": 4.381827725169339
+    },
+    "1000": {
+      "artificial": 4.23087197002138,
+      "realistic": 4.137954373794888
+    },
+    "2000": {
+      "artificial": 4.493279428136397,
+      "realistic": 4.410718708683294
+    },
+    "5000": {
+      "artificial": 4.393647762471079,
+      "realistic": 3.899366498281308
+    },
+    "10000": {
+      "artificial": 4.346260790175203,
+      "realistic": 3.891198485507246
+    }
+  },
+  "calibration_images": {
+    "200": {
+      "artificial": 5.560818652076035,
+      "realistic": 4.286752310674886
+    },
+    "500": {
+      "artificial": 4.796011136000194,
+      "realistic": 4.0056972107119275
+    },
+    "1000": {
+      "artificial": 4.5721095681427055,
+      "realistic": 3.6645170844223447
+    },
+    "2000": {
+      "artificial": 4.549610347084164,
+      "realistic": 4.526365209509503
+    },
+    "5000": {
+      "artificial": 4.306490942090513,
+      "realistic": 3.847753400543197
+    }
+  },
+  "noise_types": {
+    "1": {
+      "mean": 3.960223508389918,
+      "each": {
+        "gaussian": 4.539560734825121,
+        "uniform": 4.1380793271923375,
+        "salt_and_pepper": 3.303640336619014,
+        "speckle": 3.8596136349232015
+      }
+    },
+    "2": {
+      "mean": 4.017637156654575,
+      "each": {
+        "gaussian + uniform": 4.2725396298868565,
+        "gaussian + salt_and_pepper": 4.188743443721722,
+        "gaussian + speckle": 4.012879735061968,
+        "uniform + salt_and_pepper": 3.9904223124030045,
+        "uniform + speckle": 3.857984586905716,
+        "salt_and_pepper + speckle": 3.783253231948183
+      }
+    },
+    "3": {
+      "mean": 3.95694753378547,
+      "each": {
+        "gaussian + uniform + salt_and_pepper": 4.1723286805949815,
+        "gaussian + uniform + speckle": 3.913300594466487,
+        "gaussian + salt_and_pepper + speckle": 3.956426116184601,
+        "uniform + salt_and_pepper + speckle": 3.7857347438958104
+      }
+    },
+    "4": {
+      "mean": 3.891198485507246,
+      "each": {
+        "gaussian + uniform + salt_and_pepper + speckle": 3.891198485507246
+      }
+    }
+  },
+  "curves": {
+    "monotone": {
+      "artificial": 4.346260790175202,
+      "realistic": 3.8911984855072514
+    },
+    "straight_line": {
+      "artificial": 21.829118752438582,
+      "realistic": 12.69721172717857
+    },
+    "logit_line": {
+      "artificial": 12.0194916654447,
+      "realistic": 9.70840236455084
+    }
+  }
+}
