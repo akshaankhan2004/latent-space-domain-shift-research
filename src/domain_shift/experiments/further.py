@@ -1,6 +1,7 @@
 """Further experiments: very few images, few classes, and what the method depends on.
 
 * class balance      - samples of 50 or 100 images that cover only 1, 2 or 5 classes
+* uneven classes     - samples in which one class makes up 30%, 50% or 70% of the images
 * sample size        - how FID itself reacts to the number of images
 * calibration images - how many labelled images the calibration needs
 * reference images   - how many training images are needed
@@ -8,7 +9,7 @@
 * parts              - which parts of FID and which kind of curve matter
 * dimension          - intrinsic dimension (2NN, PCA) against FID by number of images
 
-The class balance and the parts of FID are tested on every classifier, the rest on ResNet-18.
+The class balance, uneven classes and the parts of FID are tested on every classifier, the rest on ResNet-18.
 All of them use subsets of images that are not used for calibration, and follow
 the same rule as the main study: the corruption being tested is never calibrated on.
 """
@@ -124,6 +125,53 @@ def class_balance(pools: list[Pool], estimator: PerformanceEstimator, config: St
             "no_change": 100 * float(np.abs(clean - actual).mean()),
         }
     return rows, summary
+
+
+def gain_interval(rows: list[dict], better: str, method: str, repeats: int = 4_000) -> list[float]:
+    """How many points ``better`` saves over ``method``, with a 95% bootstrap interval over the corruption types."""
+    groups = defaultdict(list)
+    for row in rows:
+        groups[row["corruption"]].append(100 * (abs(row[f"{method}_prediction"] - row["actual"]) - abs(row[f"{better}_prediction"] - row["actual"])))
+    gains = np.array([np.mean(values) for values in groups.values()])
+    drawn = np.random.default_rng(0).choice(gains, (repeats, len(gains))).mean(1)
+    return [float(gains.mean()), *map(float, np.percentile(drawn, (2.5, 97.5)))]
+
+
+def uneven_classes(pools: list[Pool], estimator: PerformanceEstimator, config: StudyConfig) -> dict:
+    """All classes may be present, but one of them makes up a given share of the images."""
+    jobs = []
+    for number, pool in enumerate(pools):
+        if pool.pool == "target" and pool.family == "artificial":
+            continue
+        # The calibration never knows that the new images may be uneven.
+        for size in config.uneven_sizes:
+            for share in ("random", *config.uneven_shares) if pool.pool == "target" else ("random",):
+                for repeat in range(config.uneven_subsets):
+                    generator = np.random.default_rng([config.seed, number, size, repeat, 0 if share == "random" else round(100 * share)])
+                    if share == "random":
+                        chosen, actual = generator.choice(len(pool.labels), size, replace=False), float(pool.correct.mean())
+                    else:
+                        main = pool.labels == generator.integers(10)
+                        count = generator.binomial(size, share)
+                        chosen = np.concatenate([generator.choice(np.flatnonzero(main), count, replace=False), generator.choice(np.flatnonzero(~main), size - count, replace=False)])
+                        actual = float(share * pool.correct[main].mean() + (1 - share) * pool.correct[~main].mean())
+                    jobs.append((pool, size, str(share), chosen, actual))
+
+    def work(job: tuple) -> dict:
+        pool, size, share, chosen, actual = job
+        features = pool.features[chosen]
+        return pool.row(size, chosen, actual, share=share, fid=estimator.fid(features), matched_fid=estimator.fid(features, pool.predicted[chosen]),
+                        confidence=float(pool.confidence[chosen].mean()))
+
+    methods = ("fid", "matched_fid", "confidence")
+    rows = add_predictions(measure(work, jobs), methods)
+    groups = defaultdict(list)
+    for row in rows:
+        groups[row["images"], row["share"]].append(row)
+    summary: dict = {}
+    for (size, share), members in groups.items():
+        summary.setdefault(str(size), {})[share] = {"subsets": len(members), **{method: error(members, method) for method in methods}, "gain": gain_interval(members, "matched_fid", "fid")}
+    return summary
 
 
 def one_class_example(pools: list[Pool], reference: np.ndarray, labels: np.ndarray, estimator: PerformanceEstimator, size: int) -> tuple[list[dict], dict]:
@@ -262,7 +310,7 @@ def run_further_experiments(config: StudyConfig, device: torch.device, data_root
 
     def save(name: str, results: dict) -> None:
         path = folder / f"{name}.json"
-        known = json.loads(path.read_text()) if path.exists() and name in ("class_balance", "parts_of_fid") else {}
+        known = json.loads(path.read_text()) if path.exists() and name in ("class_balance", "uneven_classes", "parts_of_fid") else {}
         path.write_text(json.dumps({**known, **results}, indent=2) + "\n")
 
     for name in models:
@@ -274,6 +322,7 @@ def run_further_experiments(config: StudyConfig, device: torch.device, data_root
         pools = collect(data, config)
         rows, summary = class_balance(pools, estimator, config, config.seed)
         save("class_balance", {name: summary})
+        save("uneven_classes", {name: uneven_classes(pools, estimator, config)})
         save("parts_of_fid", {name: parts_of_fid(pools, estimator, config)})
         few = summary["realistic"][str(max(config.balance_sizes))]["1"]
         print(f"  {name}: one class only, CIFAR-10-C | error {few['fid']:.1f} points with FID, {few['matched_fid']:.1f} with class-matched FID | {time.time() - started:.0f} s", flush=True)

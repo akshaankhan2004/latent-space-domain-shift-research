@@ -69,7 +69,34 @@ estimator.calibrate(noisy_subsets, measured_accuracy, predicted_classes_of_each_
 estimator.predict(new_features, predicted_classes)
 ```
 
-## 2. How FID reacts to 10, 50 or 100 images
+## 2. Samples with uneven classes
+
+Often no class is missing, but one is much more common than the others. Here one class makes up 30%, 50% or 70% of the images, and the rest come from the other nine. The calibration still uses a random mix.
+
+![Error for random and uneven samples](figures/uneven_classes.png)
+
+| Classes in the sample | Method | 5 images | 10 images | 25 images | 50 images | 100 images | 200 images | 500 images |
+|:--|:--|--:|--:|--:|--:|--:|--:|--:|
+| Random mix of all classes | FID | **9.8** | **7.4** | **5.3** | **4.1** | **3.5** | **3.4** | **3.1** |
+|  | Class-matched FID | 10.2 | 8.6 | 6.2 | 4.5 | 3.6 | **3.4** | 3.3 |
+| One class is 30% | FID | **10.7** | **8.8** | **7.1** | 6.4 | 5.7 | 6.0 | 5.4 |
+|  | Class-matched FID | 10.9 | 9.5 | **7.1** | **5.5** | **4.5** | **4.6** | **4.2** |
+| One class is 50% | FID | 13.7 | 13.4 | 12.5 | 11.9 | 11.4 | 11.6 | 11.1 |
+|  | Class-matched FID | **11.7** | **10.5** | **8.8** | **7.4** | **6.6** | **6.5** | **6.3** |
+| One class is 70% | FID | 18.3 | 20.5 | 20.4 | 20.5 | 18.8 | 18.9 | 18.3 |
+|  | Class-matched FID | **13.1** | **12.4** | **10.6** | **9.5** | **9.1** | **8.9** | **9.0** |
+
+*CIFAR-10-C, average error of the four classifiers in accuracy points.*
+
+- With one class at 50%, class matching is clearly better in 25 of 28 combinations of model and number of images, and at 70% in 27 of 28. "Clearly" means that the 95% interval over the 19 corruption types excludes zero.
+- At 30%, the average gain starts at about 50 images. With 5 or 10 images, class matching is worse for ResNet-10.
+- More images do not repair the usual FID. With one class at 50%, its error stays near 11 points, while class matching falls from 11.7 to 6.3.
+- For a random mix, class matching brings no gain on average. It is worse for ResNet-10 with up to 50 images, so the usual FID is the safer choice there.
+- For the ANN, model confidence is slightly better than class matching in most uneven samples. For ResNet-18 this happens only with 200 or 500 images. For ResNet-10 and the CNN, confidence fails (more than 20 points of error).
+
+Every model separately: [`uneven_classes.json`](data/uneven_classes.json).
+
+## 3. How FID reacts to 10, 50 or 100 images
 
 | Number of images | 10 | 25 | 50 | 100 | 200 | 500 | 1,000 |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -81,7 +108,7 @@ FID is too high when there are few images, even on clean data. Below about 200 i
 
 ![FID by number of images](figures/sample_size.png)
 
-## 3. What the calibration needs
+## 4. What the calibration needs
 
 | Labelled calibration images | 200 | 500 | 1,000 | 2,000 | 5,000 |
 |:--|--:|--:|--:|--:|--:|
@@ -99,7 +126,7 @@ FID is too high when there are few images, even on clean data. Below about 200 i
 
 ![What the calibration needs](figures/calibration_needs.png)
 
-## 4. Which parts of the method matter
+## 5. Which parts of the method matter
 
 | Distance | ResNet-18 | ResNet-10 | CNN | ANN | Average |
 |:--|--:|--:|--:|--:|--:|
@@ -118,7 +145,7 @@ For ResNet-18, the kind of curve matters more. FID keeps growing under strong no
 | straight line | 21.8 | 12.7 |
 | straight line in logit space | 12.0 | 9.7 |
 
-## 5. Intrinsic dimension with more images
+## 6. Intrinsic dimension with more images
 
 | Error on CIFAR-10-C by number of images | 50 | 100 | 500 | 1,000 |
 |:--|--:|--:|--:|--:|
@@ -128,7 +155,7 @@ For ResNet-18, the kind of curve matters more. FID keeps growing under strong no
 
 ![Intrinsic dimension by number of images](figures/intrinsic_dimension.png)
 
-## 6. A case where the estimate does not hold: realistic corruptions of faces
+## 7. A case where the estimate does not hold: realistic corruptions of faces
 
 The age model (ResNet-18-like) was calibrated on artificial noise and tested on blur, compression, brightness and contrast, 100 images per estimate. These numbers are on a different scale from the artificial-noise results and are kept apart from them.
 

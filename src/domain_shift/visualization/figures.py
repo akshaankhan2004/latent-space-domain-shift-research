@@ -348,6 +348,28 @@ def draw_class_balance_estimates(rows: list[dict], images: str, path: Path) -> N
     _finish(figure, path, "One class only: the estimate before and after class matching", f"CIFAR-10-C, ResNet-18. Each dot is {images} images of a single class ({len(chosen):,} samples). Dashed: a perfect estimate.")
 
 
+def draw_uneven_classes(summary: dict, path: Path, share: str = "0.5") -> None:
+    """Error by number of images, for a random mix of classes and for one dominant class."""
+    mixes = (("random", "random mix of all classes"), (share, f"one class makes up {float(share):.0%} of the images"))
+    figure, axes = plt.subplots(2, len(summary), figsize=(3.1 * len(summary), 6.6), sharex=True, sharey=True, squeeze=False)
+    for column, (model, sizes) in zip(axes.T, summary.items()):
+        images = sorted(sizes, key=int)
+        for axis, (mix, text) in zip(column, mixes):
+            for key, color in (("fid", BLUE), ("matched_fid", ORANGE)):
+                axis.plot([int(size) for size in images], [sizes[size][mix][key] for size in images], color=color, marker="o", markersize=6, markeredgecolor="white")
+            axis.set_title(model)
+            axis.set_xscale("log")
+            axis.minorticks_off()
+            axis.set_xticks([int(size) for size in images], images)
+        column[-1].set_xlabel("number of unlabelled images")
+    highest = max(sizes[size][mix][key] for sizes in summary.values() for size in sizes for mix, _ in mixes for key in ("fid", "matched_fid"))
+    axes[0, 0].set_ylim(0, 1.06 * highest)
+    for axis, (_, text) in zip(axes[:, 0], mixes):
+        axis.set_ylabel(f"{text}\naverage error (points)")
+    _finish(figure, path, "Class matching helps when the classes are uneven", "CIFAR-10-C. Top: the images are a random mix of all classes. "
+            f"Bottom: one class makes up {float(share):.0%} of them.", [_line(BLUE, "FID"), _line(ORANGE, "Class-matched FID")])
+
+
 def draw_one_class(rows: list[dict], example: dict, path: Path) -> None:
     """Why FID misreads a sample from one class."""
     points = {group: np.array([(float(row["x"]), float(row["y"])) for row in rows if row["group"] == group]) for group in ("other classes", "same class", "new images")}
@@ -408,6 +430,8 @@ def draw_further(folder: Path) -> None:
     load = lambda name: json.loads((data / f"{name}.json").read_text())
     if (data / "class_balance.json").exists():
         draw_class_balance(load("class_balance"), figures / "class_balance.png")
+    if (data / "uneven_classes.json").exists():
+        draw_uneven_classes(load("uneven_classes"), figures / "uneven_classes.png")
     if (data / "dependencies.json").exists():
         example = load("one_class_example")
         draw_class_balance_estimates(read_rows(data / "class_balance_subsets.csv"), str(example["images"]), figures / "one_class_estimates.png")

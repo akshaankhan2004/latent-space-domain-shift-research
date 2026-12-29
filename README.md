@@ -167,6 +167,8 @@ FID itself rises when there are fewer images: clean data scores 14 with 1,000 im
 
 Class matching helps all four classifiers. With one class, the model's own confidence is slightly better for ResNet-18 (8.4 points against 9.3), but it fails for ResNet-10 (31 against 12) and the CNN (26 against 13). Strong artificial noise on a single class remains difficult.
 
+**What if no class is missing, but one is much more common?** Class matching helps here too. When one class makes up half of the images, it lowers the average error of the four classifiers from 11.4 to 6.6 points with 100 images, and from 13.4 to 10.5 with 10. For a random mix of all classes it brings no gain, so the usual FID is the better choice there.
+
 More in [further experiments](experiments/further_experiments/README.md): 200 labelled calibration images are almost as good as 5,000 (4.3 against 3.8 points), and one noise type already gives 4.0 points.
 
 ---

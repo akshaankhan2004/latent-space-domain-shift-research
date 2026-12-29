@@ -70,6 +70,9 @@ class StudyConfig:
     face_pool: int = 1_000
     balance_sizes: tuple[int, ...] = (50, 100)
     balance_subsets: int = 5
+    uneven_sizes: tuple[int, ...] = (5, 10, 25, 50, 100, 200, 500)
+    uneven_shares: tuple[float, ...] = (0.3, 0.5, 0.7)
+    uneven_subsets: int = 4
     sample_sizes: tuple[int, ...] = (10, 25, 50, 100, 200, 500, 1000)
     reference_sizes: tuple[int, ...] = (500, 1_000, 2_000, 5_000)
     calibration_sizes: tuple[int, ...] = (200, 500, 1_000, 2_000, 5_000)
@@ -79,7 +82,7 @@ class StudyConfig:
     def quick(cls) -> "StudyConfig":
         return cls(noise_levels=6, subsets_per_condition=4, sweep_sizes=(25, 50, 200), sweep_subsets=3,
                    cifar_reference=1_000, cifar_pool=300, face_reference=300, face_pool=200,
-                   balance_sizes=(10, 20), balance_subsets=2, sample_sizes=(10, 50, 100), reference_sizes=(500,), calibration_sizes=(200, 300))
+                   balance_sizes=(10, 20), balance_subsets=2, uneven_sizes=(5, 15), uneven_subsets=2, sample_sizes=(10, 50, 100), reference_sizes=(500,), calibration_sizes=(200, 300))
 
 
 @dataclass
