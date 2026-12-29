@@ -8,7 +8,7 @@ A sample of 50 or 100 images from one class is small **and** biased. The usual F
 
 ![One class in latent space](figures/one_class_latent_space.png)
 
-**Class-matched FID** uses the classes that the model itself predicts for the new images. It mixes the per-class training statistics in the same proportions and measures the distance to that mix. The new images need no labels, and the calibration is the usual one with all classes.
+So we tried a variation on FID that compares like with like. **Class-matched FID** takes the classes that the model itself predicts for the new images, mixes the per-class training statistics in the same proportions, and measures the distance to that mix. The new images need no labels, and the calibration is the usual one with all classes. It worked: for one class and ResNet-18, the error on CIFAR-10-C falls from 33.6 to 9.3 points.
 
 ![Error by number of classes](figures/class_balance.png)
 

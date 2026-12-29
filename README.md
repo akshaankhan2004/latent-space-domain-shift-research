@@ -10,7 +10,7 @@ This project answers that question by measuring how far the new images lie from 
 |:--|:--|
 | Classification (CIFAR-10-C, ResNet-18) | accuracy estimated within **3.9 points** on average, where the actual accuracy ranges from 20% to 88% |
 | Regression (age from faces, artificial noise) | the estimate misses the mean squared error (MSE) by only **6%** on average, R² = 0.99 |
-| Samples with images from **one class only** | usual FID misses by 34 points; our **class-matched FID** misses by **9** |
+| Samples with images from **one class only** | usual FID misses by 34 points; a variation on it, **class-matched FID**, misses by **9** |
 
 ![Estimated and actual accuracy for the 19 CIFAR-10-C corruptions](experiments/classification/figures/resnet-18_cifar10c.png)
 
@@ -152,7 +152,7 @@ FID itself rises when there are fewer images: clean data scores 14 with 1,000 im
 
 **What if the few images come from only one or two classes?** The usual FID fails. It takes the missing classes for a shift: 100 *clean* images of cars have an FID of 419, against 67 for clean images of all classes.
 
-**Class-matched FID** solves most of this. The model's own predictions show which classes are present, and the training data is re-weighted to the same mix before measuring the distance. The new images still need no labels.
+So we tried a variation on FID that compares like with like. The model's own predictions show which classes are present, and the training data is re-weighted to the same mix before measuring the distance. We call it **class-matched FID**, and it worked: with 100 images of one class, the error falls from 34 to 9 points. The new images still need no labels.
 
 ![Error by number of classes in the sample](experiments/further_experiments/figures/class_balance.png)
 
@@ -272,4 +272,4 @@ scripts/          run_experiments.py runs everything, download_data.py only down
 tests/            automated checks
 ```
 
-**References.** CIFAR-10 (Krizhevsky, 2009); CIFAR-10-C (Hendrycks and Dietterich, ICLR 2019); UTKFace (Zhang et al., CVPR 2017); FID (Heusel et al., NeurIPS 2017). Deng and Zheng (CVPR 2021) relate Fréchet distance to classifier accuracy for whole test sets with the same classes as the training data. This project goes further to very small samples, samples with few classes, regression, and a comparison with intrinsic dimension.
+**References.** CIFAR-10 (Krizhevsky, 2009); CIFAR-10-C (Hendrycks and Dietterich, ICLR 2019); UTKFace (Zhang et al., CVPR 2017); FID (Heusel et al., NeurIPS 2017). Deng and Zheng (CVPR 2021) relate Fréchet distance to classifier accuracy for test sets with the same classes as the training data. This project goes further to very small samples, samples with few classes, regression, and a comparison with intrinsic dimension. Matching class proportions is an established idea, used before with another distance (MMD) for domain adaptation (Yan et al., CVPR 2017) and for identifying dataset shift (Roschewitz et al., 2024); here it is tried as a variation on FID to estimate accuracy. Xie et al. (NeurIPS 2023) predict accuracy from class separation, also for small and uneven test sets; their score was not compared here.

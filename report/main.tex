@@ -27,21 +27,21 @@
 \maketitle
 
 \begin{abstract}
-A deployed model often meets images from a new domain for which no labels exist and only a few samples are available. We ask whether the position of these few images in the latent space of the model reveals how well the model performs on them. We first studied estimates of intrinsic dimension and found that they do not track accuracy reliably. The Fr\'echet Inception Distance (FID) between the latent features of the new images and those of the training data does. A monotone curve from FID to accuracy, learned only from artificial noise, estimates the accuracy of a ResNet-18 on CIFAR-10-C within 3.9 points on average from 100 unlabelled images, and the mean squared error of an age-regression network under unseen artificial noise with an average error of 6\% of its mean. When the few images come from a single class, FID mistakes the missing classes for a shift and the error rises to 33.6 points. We propose class-matched FID, which re-weights the training statistics to the class mix predicted by the model and reduces this error to 9.3 points, still without labels.
+A deployed model often meets images from a new domain for which no labels exist and only a few samples are available. We ask whether the position of these few images in the latent space of the model reveals how well the model performs on them. We first studied estimates of intrinsic dimension and found that they do not track accuracy reliably. The Fr\'echet Inception Distance (FID) between the latent features of the new images and those of the training data does. A monotone curve from FID to accuracy, learned only from artificial noise, estimates the accuracy of a ResNet-18 on CIFAR-10-C within 3.9 points on average from 100 unlabelled images, and the mean squared error of an age-regression network under unseen artificial noise with an average error of 6\% of its mean. When the few images come from a single class, FID mistakes the missing classes for a shift and the error rises to 33.6 points. We therefore tried a variation on FID that compares the new images with training data of the same class mix, as predicted by the model. This class-matched FID reduces the error to 9.3 points, still without labels.
 \end{abstract}
 
 \section{Introduction}
 Neural networks are trained on large datasets and then used on data that differ from them: a noisier sensor, fog, blur, stronger compression. Accuracy falls under such a \emph{domain shift}, and nothing signals the drop because the new data have no labels. Labelling a large test set for every domain is expensive, and often only a handful of images exists. We therefore study the following question. \emph{Given a trained model and only a few unlabelled images from a new domain, how accurate is the model on that domain?}
 
-The model itself reacts to the shift: images from a shifted domain are mapped to a different region of its latent space. We measure this displacement and translate it into an estimate of accuracy or error. Our contributions are:
+The model itself reacts to the shift: images from a shifted domain are mapped to a different region of its latent space. We measure this displacement and translate it into an estimate of accuracy or error. This report covers:
 \begin{itemize}\setlength\itemsep{0pt}
 \item a comparison, under identical conditions, of four intrinsic-dimension measures, two distances to the training data and model confidence as predictors of performance (Section~\ref{sec:metrics});
 \item an FID-based estimator that works with about 100 unlabelled images and is calibrated on artificial noise only, tested on four classifiers and on regression (Section~\ref{sec:results});
-\item an analysis of very small and class-biased samples, and class-matched FID, which makes the estimate usable when only one or two classes are present (Section~\ref{sec:further}).
+\item an analysis of very small and class-biased samples, and a variation on FID, class-matched FID, that keeps the estimate usable when classes are missing or uneven (Section~\ref{sec:further}).
 \end{itemize}
 
 \section{Related Work}
-Deng and Zheng~\cite{deng2021} regress classifier accuracy on the Fr\'echet distance between a test set and the training set. Their test sets share the classes of the training data. We go further in four directions: samples of 10 to 1{,}000 images, samples that contain only a few classes, regression models, and a comparison with intrinsic dimension. Confidence-based estimators such as ATC~\cite{garg2022} threshold the softmax output, and Roschewitz and Glocker~\cite{roschewitz2023} add a distance check to them. AETTA~\cite{lee2024} uses the disagreement of dropout predictions during test-time adaptation. Chong and Forsyth~\cite{chong2020} show that FID is biased for finite samples, which matters here because our samples are very small. Intrinsic dimension of the last hidden layer has been linked to test accuracy~\cite{ansuini2019}, and persistent-homology dimension and magnitude to generalisation~\cite{birdal2021,andreeva2023}. This motivated our first experiments.
+Deng and Zheng~\cite{deng2021} regress classifier accuracy on the Fr\'echet distance between a test set and the training set. Their test sets share the classes of the training data. We go further in four directions: samples of as few as 10 images, samples with only a few classes, regression, and a comparison with intrinsic dimension. Matching class proportions is an established idea: it has been used with pseudo-labels and another distance for domain adaptation~\cite{yan2017}, and to identify the type of a dataset shift~\cite{roschewitz2024}. We tried it as a variation on FID to estimate accuracy. Xie et al.~\cite{xie2023} predict accuracy from class separation, also for small, uneven and incomplete test sets; we did not compare with their score. Confidence-based estimators such as ATC~\cite{garg2022} threshold the softmax output, and Roschewitz and Glocker~\cite{roschewitz2023} add a distance check to them. AETTA~\cite{lee2024} uses the disagreement of dropout predictions during test-time adaptation. Chong and Forsyth~\cite{chong2020} show that FID is biased for finite samples, which matters here because our samples are very small. Intrinsic dimension of the last hidden layer has been linked to test accuracy~\cite{ansuini2019}, and persistent-homology dimension and magnitude to generalisation~\cite{birdal2021,andreeva2023}. This motivated our first experiments.
 
 \section{Method}
 \label{sec:method}
@@ -67,7 +67,7 @@ where $\lambda$ is computed from the sample.
 \end{equation}
 fitted by isotonic regression. FID depends on $n$, so calibration and test subsets always have the same size. The new domain needs no labels.
 
-\paragraph{Class-matched FID.} If the sample covers only some of the $C$ classes, Eq.~\eqref{eq:fid} is large even without corruption. Let $\bm\mu_c,\bm\Sigma_c$ be the training statistics of class $c$ and $\pi_c$ the share of new images that \emph{the model predicts} as class $c$. We replace the reference by the matching mixture
+\paragraph{Class-matched FID.} If the sample covers only some of the $C$ classes, Eq.~\eqref{eq:fid} is large even without corruption, because the sample is compared with classes it does not contain. We therefore tried a variation that compares it only with training data of the same class mix. Let $\bm\mu_c,\bm\Sigma_c$ be the training statistics of class $c$ and $\pi_c$ the share of new images that \emph{the model predicts} as class $c$. We replace the reference by the matching mixture
 \begin{align}
 \bm\mu_\pi&=\sum_c\pi_c\bm\mu_c,\nonumber\\
 \bm\Sigma_\pi&=\sum_c\pi_c\bigl(\bm\Sigma_c+(\bm\mu_c-\bm\mu_\pi)(\bm\mu_c-\bm\mu_\pi)^{\!\top}\bigr),
@@ -144,7 +144,7 @@ Table~\ref{tab:methods} shows the result. FID has the lowest error for every cla
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=0.72\textwidth]{classification_cifar10c.png}
+\includegraphics[width=0.64\textwidth]{classification_cifar10c.png}
 \caption{Actual accuracy and the estimate from 100 unlabelled images for the 19 corruptions of CIFAR-10-C (ResNet-18). The calibration used artificial noise only.}
 \label{fig:cifar}
 \end{figure*}
@@ -209,7 +209,21 @@ Age (\%) & 9.5 & 7.5 & 5.7 & 5.3 & 4.2 & 4.1 \\
 
 \paragraph{Small samples from few classes.} We draw 50 or 100 images from 1, 2, 5 or all 10 classes and estimate the accuracy on those classes. One hundred \emph{clean} images of cars have an FID of 419, against 67 for all classes, so the usual FID reports a strong shift that does not exist. On CIFAR-10-C its error with one class is 33.6 points, worse than assuming no drop at all (18.1). Class-matched FID lowers it to 9.3, and it leaves the error for samples with all classes almost unchanged on CIFAR-10-C (Table~\ref{tab:balance}, Figure~\ref{fig:balance}). Under artificial noise it is less accurate than the usual FID for complete samples of ResNet-10 and the CNN (2.3 and 1.0 points more), so we recommend it only when classes may be missing or uneven. Model confidence is slightly better for one class with ResNet-18 (8.4 points) and the ANN (15.2), but it fails for ResNet-10 (30.8) and the CNN (26.1), where class-matched FID gives 12.3 and 12.6. The remaining difficulty is strong artificial noise on a single class (17.7 points): the model then assigns almost all images to a few classes, so the accuracy of one class is close to 0\% or 100\%.
 
-\paragraph{Uneven classes.} The classes need not be missing. When one class makes up half of 100 images from CIFAR-10-C, class matching lowers the error averaged over the four classifiers from 11.4 to 6.6 points; with 10 images, from 13.4 to 10.5. The usual FID does not recover with more images (11.1 points with 500). For a random mix of all classes, class matching brings no gain (3.6 against 3.5 points with 100 images).
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{one_class_estimates.png}
+\caption{Samples of 100 images from one class of CIFAR-10-C (ResNet-18), before and after class matching.}
+\label{fig:balance}
+\end{figure}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.78\textwidth]{faces_realistic_corruptions.png}
+\caption{Age model on realistic corruptions, calibrated on artificial noise. The estimate misses the effect of low contrast.}
+\label{fig:faces}
+\end{figure*}
+
+\paragraph{Uneven classes.} When one class makes up half of 100 images from CIFAR-10-C, class matching lowers the average error of the four classifiers from 11.4 to 6.6 points; with 10 images, from 13.4 to 10.5. The usual FID does not recover with more images (11.1 points with 500). For a random mix it brings no gain (3.6 against 3.5 points with 100 images).
 
 \begin{table}[t]
 \centering\small
@@ -233,21 +247,7 @@ ANN, 50 & 23.8 & \textbf{17.5} & 13.2 & \textbf{11.2} & 2.2 & \textbf{1.9} \\
 \end{tabular}
 \end{table}
 
-\begin{figure}[t]
-\centering
-\includegraphics[width=\columnwidth]{one_class_estimates.png}
-\caption{Samples of 100 images from one class of CIFAR-10-C (ResNet-18), before and after class matching.}
-\label{fig:balance}
-\end{figure}
-
 \paragraph{What the calibration needs.} With 200 labelled images instead of 5{,}000 the error on CIFAR-10-C is 4.3 instead of 3.8 points. With 500 reference images instead of 10{,}000 it is 4.4 instead of 3.9. A single noise type already gives 4.0 points on average, all four give 3.9.
-
-\begin{figure*}[t]
-\centering
-\includegraphics[width=0.78\textwidth]{faces_realistic_corruptions.png}
-\caption{Age model on realistic corruptions, calibrated on artificial noise. The estimate misses the effect of low contrast.}
-\label{fig:faces}
-\end{figure*}
 
 \paragraph{Parts of the method.} Table~\ref{tab:ablation} uses only one term of Eq.~\eqref{eq:fid}, or the ordinary covariance. Full FID is the most accurate on average (3.5 points). The spread term alone is close (3.6) and clearly better for ResNet-18, but worse for ResNet-10 and the CNN. The curve matters more: for ResNet-18 on CIFAR-10-C, a straight line gives an error of 12.7 points and a straight line in logit space 9.7, against 3.9 for the monotone curve. FID keeps growing under strong noise while accuracy levels off, which a straight line cannot follow.
 
@@ -281,6 +281,9 @@ The distance between a few new images and the training data in latent space reve
 \bibitem{deng2021} W. Deng and L. Zheng. Are labels always necessary for classifier accuracy evaluation? \emph{CVPR}, 2021.
 \bibitem{garg2022} S. Garg, S. Balakrishnan, Z. C. Lipton, B. Neyshabur, H. Sedghi. Leveraging unlabeled data to predict out-of-distribution performance. \emph{ICLR}, 2022.
 \bibitem{roschewitz2023} M. Roschewitz and B. Glocker. Distance matters for improving performance estimation under covariate shift. \emph{ICCV Workshops}, 2023.
+\bibitem{yan2017} H. Yan, Y. Ding, P. Li, Q. Wang, Y. Xu, W. Zuo. Mind the class weight bias: Weighted maximum mean discrepancy for unsupervised domain adaptation. \emph{CVPR}, 2017.
+\bibitem{roschewitz2024} M. Roschewitz, R. Mehta, C. Jones, B. Glocker. Automatic dataset shift identification to support safe deployment of medical imaging AI. \emph{arXiv:2411.07940}, 2024.
+\bibitem{xie2023} R. Xie, H. Wei, L. Feng, Y. Cao, B. An. On the importance of feature separability in predicting out-of-distribution error. \emph{NeurIPS}, 2023.
 \bibitem{lee2024} T. Lee et al. AETTA: Label-free accuracy estimation for test-time adaptation. \emph{CVPR}, 2024.
 \bibitem{chong2020} M. J. Chong and D. Forsyth. Effectively unbiased FID and Inception Score and where to find them. \emph{CVPR}, 2020.
 \bibitem{ansuini2019} A. Ansuini, A. Laio, J. H. Macke, D. Zoccolan. Intrinsic dimension of data representations in deep neural networks. \emph{NeurIPS}, 2019.
