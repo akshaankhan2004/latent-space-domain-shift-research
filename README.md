@@ -1,6 +1,6 @@
 # Estimating Model Performance under Domain Shift from Latent-Space Geometry
 
-Research under the guidance of **Prof. Abhirup Ghosh, University of Birmingham**.
+Research under the guidance of **Prof. Abhirup Ghosh, University of Birmingham**. The research project ran from January to May 2025. The code was prepared, extended with further experiments and published in December 2026.
 
 A trained model meets images from a new domain. Nobody has labelled them, and there are only a few. **How accurate will the model be on them?**
 
@@ -286,12 +286,6 @@ docker run --rm --init -v "$PWD/data:/workspace/data" -v "$PWD/weights:/workspac
 
 ```bash
 docker run --rm --init -v "$PWD/data:/workspace/data" -v "$PWD/weights:/workspace/weights" -v "$PWD/experiments:/workspace/experiments" domain-shift-research
-```
-
-With an NVIDIA GPU ([Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) needed):
-
-```bash
-docker run --rm --init --gpus all -v "$PWD/data:/workspace/data" -v "$PWD/weights:/workspace/weights" -v "$PWD/experiments:/workspace/experiments" domain-shift-research
 ```
 
 **Other useful commands**

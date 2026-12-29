@@ -1,6 +1,5 @@
-# One image for every machine: it uses an NVIDIA GPU when the container is
-# started with "--gpus all" and the CPU otherwise. The package versions are the
-# ones that produced the published results.
+# One image for every machine. The package versions are the ones that produced
+# the published results.
 FROM python:3.14-slim
 
 WORKDIR /workspace
