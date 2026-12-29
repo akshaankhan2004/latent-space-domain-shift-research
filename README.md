@@ -1,6 +1,8 @@
 # Estimating Model Performance under Domain Shift from Latent-Space Geometry
 
-Research under the guidance of **Prof. Abhirup Ghosh, University of Birmingham**. The research project ran from January to May 2025. The code was prepared, extended with further experiments and published in December 2026.
+Research under the guidance of **Prof. Abhirup Ghosh, University of Birmingham**.
+
+> **Note:** The research project was done between January and May 2025. In December 2026, Claude was used to refactor the code, add further experiments and the proof, and publish everything on GitHub.
 
 A trained model meets images from a new domain. Nobody has labelled them, and there are only a few. **How accurate will the model be on them?**
 
