@@ -26,6 +26,7 @@ import torch
 from joblib import Parallel, delayed
 from PIL import Image
 from sklearn.decomposition import PCA
+from sklearn.manifold import TSNE
 from sklearn.neighbors import NearestNeighbors
 from threadpoolctl import threadpool_limits
 from torchvision.datasets import CIFAR10
@@ -51,6 +52,7 @@ REGRESSORS = {
     "ResNet-18-like": ("age_resnet18", "age_regressor_resnet_18_like.pth"),
     "ResNet-10-like": ("age_resnet10_like", "age_regressor_resnet_10_like.pth"),
 }
+MAIN_MODEL = "ResNet-18"
 METHODS = ("fid", "knn_distance", "pca_spectrum", "magnitude_dimension", "twonn", "phdim")
 
 
@@ -218,6 +220,28 @@ def embed(reference: np.ndarray, shown: list[tuple[str, float, tuple[np.ndarray,
     return rows
 
 
+def embed_classes(reference: np.ndarray, classes: np.ndarray, shown: list[tuple[str, float, tuple[np.ndarray, ...]]], size: int, seed: int) -> list[dict]:
+    """Arrange training images and all shown images on one t-SNE map.
+
+    t-SNE keeps neighbours together, but distances on the map have no meaning.
+    FID and the share of training images among the 10 nearest neighbours are
+    therefore measured in the full latent space.
+    """
+    estimator = PerformanceEstimator(reference)
+    training, groups = reference[:2000], [data[0][:size] for _, _, data in shown]
+    points = np.concatenate([training, *groups])
+    if points.shape[1] > 50:
+        points = PCA(n_components=50, random_state=seed).fit_transform(points)
+    places = TSNE(perplexity=min(50, len(points) // 4), init="pca", random_state=seed).fit_transform(points)
+    rows = [{"corruption": "training", "level": 0.0, "x": float(x), "y": float(y), "class": str(name)} for (x, y), name in zip(places, classes[:len(training)])]
+    for number, ((name, level, data), features) in enumerate(zip(shown, groups)):
+        nearest = NearestNeighbors(n_neighbors=11).fit(np.concatenate([training, features])).kneighbors(features)[1][:, 1:]
+        extra = {"fid": estimator.fid(features), "actual": float(data[1].mean()), "training_neighbours": float((nearest < len(training)).mean())}
+        start = len(training) + sum(map(len, groups[:number]))
+        rows += [{"corruption": name, "level": level, "x": float(x), "y": float(y), **extra, "correct": float(right)} for (x, y), right in zip(places[start:start + size], data[1])]
+    return rows
+
+
 def normaliser(mean, std, device):
     mean, std = (torch.tensor(value, device=device).view(1, 3, 1, 1) for value in (mean, std))
     return lambda images: (images - mean) / std
@@ -291,6 +315,23 @@ class CifarData:
         labels = np.asarray(self.train.targets)[chosen]
         return self.evaluate(self.train.data[chosen], labels)[0], labels
 
+    def examples(self, config: StudyConfig) -> list[tuple[str, float, tuple[np.ndarray, ...]]]:
+        """Clean images and seven corruptions for the picture of the latent space."""
+        generator = torch.Generator(device=self.device).manual_seed(config.seed + 1)
+        part = cifar_pools(config)["target"]
+        images, truth = self.test.data[part], self.labels[part]
+        shown = [("clean", 0.0, self.evaluate(images, truth))]
+        shown += [("gaussian", level, self.evaluate(images, truth, ("gaussian", level), generator)) for level in (0.2, 0.4, 1.0)]
+        return shown + [(kind, 5, self.evaluate(self.corrupted(kind, 5, part), truth)) for kind in ("fog", "contrast", "glass_blur", "impulse_noise")]
+
+    def latent_space(self, name: str, config: StudyConfig) -> list[dict]:
+        """The picture of the latent space: t-SNE for the main model, PCA for the others."""
+        reference, labels = self.labelled_reference(config)
+        shown = self.examples(config)
+        if name != MAIN_MODEL:
+            return embed(reference, shown, config.subset_size, config.seed)
+        return embed_classes(reference, np.asarray(self.train.classes)[labels], shown, config.subset_size, config.seed)
+
     def conditions(self, config: StudyConfig) -> Iterator[Condition]:
         """Every artificial noise level, then every CIFAR-10-C corruption."""
         generator = torch.Generator(device=self.device).manual_seed(config.seed)
@@ -312,7 +353,6 @@ def cifar_pools(config: StudyConfig) -> dict[str, slice]:
 def run_classification(config: StudyConfig, device: torch.device, data_root: Path, weights_root: Path, output: Path, models: list[str]) -> None:
     """Estimate CIFAR-10 accuracy under artificial noise and on all of CIFAR-10-C."""
     data = CifarData(device, data_root, weights_root)
-    target = cifar_pools(config)["target"]
     print(f"classification: {len(data.train)} training images, {len(data.test)} test images, {len(data.corruptions)} CIFAR-10-C corruptions", flush=True)
     for name in models:
         started = time.time()
@@ -320,16 +360,11 @@ def run_classification(config: StudyConfig, device: torch.device, data_root: Pat
         data.load(name)
         reference = data.reference(config)
         clean = data.evaluate(data.test.data, data.labels)[1].mean()
-        generator = torch.Generator(device=device).manual_seed(config.seed + 1)
-        shown = [("clean", 0.0, data.evaluate(data.test.data[target], data.labels[target]))]
-        shown += [("gaussian", level, data.evaluate(data.test.data[target], data.labels[target], ("gaussian", level), generator)) for level in (0.2, 0.4, 1.0)]
-        shown += [(kind, 5, data.evaluate(data.corrupted(kind, 5, target), data.labels[target])) for kind in ("fog", "contrast", "glass_blur", "impulse_noise")]
-
         methods = (*METHODS, "confidence")
         targets = add_predictions(measure_subsets(data.conditions(config), reference, config), methods)
         summary = summarise(targets, methods, config.subset_size)
         summary.update(clean_test_accuracy=float(clean), feature_dimensions=reference.shape[1], config=asdict(config))
-        save_results(output / "classification/data", name, targets, summary, embed(reference, shown, config.subset_size, config.seed))
+        save_results(output / "classification/data", name, targets, summary, data.latent_space(name, config))
         print(f"  {name}: clean accuracy {100 * clean:.2f}% | FID error {100 * summary['artificial']['error']['fid']:.2f} points on unseen artificial noise, "
               f"{100 * summary['realistic']['error']['fid']:.2f} on CIFAR-10-C ({config.subset_size} images) | {time.time() - started:.0f} s", flush=True)
 

@@ -31,12 +31,10 @@ from threadpoolctl import threadpool_limits
 
 from domain_shift.data.corruptions import ARTIFICIAL_NOISES
 from domain_shift.estimation import PerformanceEstimator
-from domain_shift.experiments.study import CifarData, StudyConfig, add_predictions, cifar_pools, write_csv
+from domain_shift.experiments.study import MAIN_MODEL, CifarData, StudyConfig, add_predictions, cifar_pools, write_csv
 from domain_shift.metrics.distribution import compute_distribution_stats, matrix_square_root
 from domain_shift.metrics.geometry import compute_pca_dimension, compute_twonn
 from domain_shift.utils import seed_everything
-
-MAIN_MODEL = "ResNet-18"
 
 
 @dataclass

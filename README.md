@@ -80,11 +80,13 @@ The first idea was that corruption changes the **intrinsic dimension** of the la
 
 ## 5. Why Distance in Latent Space Works
 
-Grey points are training images. Blue points are 100 new images. The arrow shows how far their centre moved.
+Each grey island is one class of the training data. The coloured points are 100 new images: blue if the model classifies them correctly, orange if not.
 
 ![Latent space of ResNet-18 for clean, noisy and CIFAR-10-C images](experiments/classification/figures/resnet-18_latent_space.png)
 
-Clean images cover the same area as the training data. As corruption grows, the images drift away and collapse into a small region, and accuracy falls with them. **FID** (Fréchet Inception Distance) measures both effects:
+Clean images land on the islands of the training data. As corruption grows, the images leave the islands and collapse into one small region, and accuracy falls with them. The same happens in the full latent space with its 512 dimensions: for clean images, 95% of the 10 nearest neighbours are training images; under the strongest noise, 0%.
+
+This map was made with t-SNE, which shows who is close to whom, but not how far apart the islands are. The shift itself is therefore measured in the full latent space. **FID** (Fréchet Inception Distance) captures both the move and the collapse:
 
 ```text
 FID  =  ‖ μ_train − μ_new ‖²   +   Tr( Σ_train + Σ_new − 2 (Σ_train · Σ_new)^½ )

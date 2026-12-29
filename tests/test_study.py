@@ -3,7 +3,7 @@ import copy
 import numpy as np
 
 from domain_shift.data.corruptions import ARTIFICIAL_NOISES
-from domain_shift.experiments.study import Condition, StudyConfig, add_predictions, measure_subsets, summarise
+from domain_shift.experiments.study import Condition, StudyConfig, add_predictions, embed_classes, measure_subsets, summarise
 
 
 def make_rows():
@@ -55,3 +55,19 @@ def test_measuring_and_summarising_a_small_study():
     assert summary["artificial"]["subsets"] == 4 * 4 * 2 and summary["realistic"]["subsets"] == 5 * 2
     assert set(summary["realistic"]["fid_error_by_images"]) == {"20", "40"}
     assert summary["artificial"]["error"]["fid"] < 0.1 and summary["realistic"]["error"]["fid"] < 0.1
+
+
+def test_the_latent_map_separates_shifted_images_from_the_training_classes():
+    generator = np.random.default_rng(0)
+    centres = 12 * np.eye(4, 60)
+    labels = np.repeat(np.arange(4), 60)
+    training = centres[labels] + generator.normal(size=(240, 60))
+
+    def images(shift):
+        return centres[generator.integers(0, 4, 40)] + shift + generator.normal(size=(40, 60)), np.ones(40)
+
+    rows = embed_classes(training, np.array(list("abcd"))[labels], [("clean", 0.0, images(0)), ("gaussian", 1.0, images(8))], 30, 0)
+    clean, noisy = ([row for row in rows if row["corruption"] == name] for name in ("clean", "gaussian"))
+    assert len(rows) == 240 + 30 + 30 and {row["class"] for row in rows[:240]} == set("abcd")
+    assert clean[0]["training_neighbours"] > 0.7 and noisy[0]["training_neighbours"] < 0.1
+    assert noisy[0]["fid"] > 10 * clean[0]["fid"]

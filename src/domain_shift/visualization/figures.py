@@ -9,6 +9,7 @@ from pathlib import Path
 import matplotlib
 
 matplotlib.use("Agg")
+import matplotlib.patheffects
 import matplotlib.pyplot as plt
 import matplotlib.ticker
 import numpy as np
@@ -44,7 +45,7 @@ def read_rows(path: Path) -> list[dict]:
         rows = list(csv.DictReader(handle))
     for row in rows:
         for key, value in row.items():
-            if key not in ("family", "corruption", "pool"):
+            if key not in ("family", "corruption", "pool", "class"):
                 row[key] = float(value) if value else float("nan")
     return rows
 
@@ -77,14 +78,52 @@ def _line(color: str, text: str):
     return plt.Line2D([], [], color=color, marker="o", markeredgecolor="white", markersize=7, label=text)
 
 
-def draw_latent_space(task: str, model: str, rows: list[dict], path: Path) -> None:
-    """Show 100 shifted images against the training data, one panel per corruption."""
-    scale, unit = _scale(task)
-    training = np.array([(row["x"], row["y"]) for row in rows if row["corruption"] == "training"])
+def _shown_groups(rows: list[dict]) -> dict[tuple, list[dict]]:
+    """The new images of every corruption and level, in the order of the panels."""
     groups: dict[tuple, list[dict]] = {}
     for row in rows:
         if row["corruption"] != "training":
             groups.setdefault((row["corruption"], row["level"]), []).append(row)
+    return groups
+
+
+def _describe_panel(axis, task: str, name: str, level: float, group: list[dict]) -> None:
+    """Write the corruption, its FID and the performance above a panel."""
+    artificial = name in ("gaussian", "uniform", "salt_and_pepper", "speckle")
+    title = label(name) if name == "clean" else f"{label(name)} noise, level {level:g}" if artificial else f"{label(name)}, severity {level:g}"
+    axis.set_title(title, pad=20)
+    performance = f"accuracy {100 * group[0]['actual']:.0f}%" if task == "classification" else f"MSE {_number(group[0]['actual'])}"
+    axis.text(0, 1.03, f"FID {_number(group[0]['fid'])}  ·  {performance}", transform=axis.transAxes, color=MUTED, fontsize=9.5)
+
+
+def draw_class_map(model: str, rows: list[dict], path: Path) -> None:
+    """Show on one t-SNE map how corrupted images leave the classes of the training data."""
+    training = [row for row in rows if row["corruption"] == "training"]
+    cloud, classes = np.array([(row["x"], row["y"]) for row in training]), np.array([row["class"] for row in training])
+    groups = _shown_groups(rows)
+    figure, axes = plt.subplots(2, 4, figsize=(12, 7.1), sharex=True, sharey=True)
+    for axis, ((name, level), group) in zip(axes.flat, groups.items()):
+        axis.scatter(*cloud.T, s=7, color=CLOUD, linewidths=0)
+        points = np.array([(row["x"], row["y"]) for row in group])
+        axis.scatter(*points.T, s=26, color=[BLUE if row["correct"] else ORANGE for row in group], edgecolors="white", linewidths=0.6)
+        _describe_panel(axis, "classification", name, level, group)
+        axis.set(xticks=[], yticks=[])
+        axis.margins(0.05, 0.08)
+        axis.grid(False)
+    for name in dict.fromkeys(classes):
+        middle, top = np.median(cloud[classes == name, 0]), np.percentile(cloud[classes == name, 1], 97)
+        axes[0, 0].annotate(name, (middle, top), xytext=(0, 3), textcoords="offset points", ha="center", fontsize=9, color=INK,
+                            path_effects=[matplotlib.patheffects.withStroke(linewidth=2.5, foreground="white")])
+    new_images = len(next(iter(groups.values())))
+    _finish(figure, path, "Corrupted images leave the classes of the training data",
+            f"t-SNE map of the {model} latent space. Each grey island is one class of the training data.",
+            [_dot(CLOUD, f"{len(training):,} training images"), _dot(BLUE, f"{new_images} new images: classified correctly"), _dot(ORANGE, "classified wrongly")])
+
+
+def draw_latent_space(task: str, model: str, rows: list[dict], path: Path) -> None:
+    """Show 100 shifted images against the training data, one panel per corruption."""
+    training = np.array([(row["x"], row["y"]) for row in rows if row["corruption"] == "training"])
+    groups = _shown_groups(rows)
     everything = np.array([(row["x"], row["y"]) for row in rows])
     low, high = everything.min(0), everything.max(0)
     margin = 0.04 * (high - low)
@@ -96,11 +135,7 @@ def draw_latent_space(task: str, model: str, rows: list[dict], path: Path) -> No
         axis.scatter(*points.T, s=26, color=BLUE, edgecolors="white", linewidths=0.6)
         start, end = training.mean(0), points.mean(0)
         axis.annotate("", end, start, arrowprops={"arrowstyle": "-|>", "color": INK, "linewidth": 1.8, "shrinkA": 0, "shrinkB": 0})
-        artificial = name in ("gaussian", "uniform", "salt_and_pepper", "speckle")
-        title = label(name) if name == "clean" else f"{label(name)} noise, level {level:g}" if artificial else f"{label(name)}, severity {level:g}"
-        axis.set_title(title, pad=20)
-        performance = f"accuracy {scale * group[0]['actual']:.0f}%" if task == "classification" else f"MSE {_number(group[0]['actual'])}"
-        axis.text(0, 1.03, f"FID {_number(group[0]['fid'])}  ·  {performance}", transform=axis.transAxes, color=MUTED, fontsize=9.5)
+        _describe_panel(axis, task, name, level, group)
         axis.set(xlim=(low[0] - margin[0], high[0] + margin[0]), ylim=(low[1] - margin[1], high[1] + margin[1]), xticks=[], yticks=[])
         axis.grid(False)
     for axis in axes.flat[len(groups):]:
@@ -401,7 +436,11 @@ def draw_all(output: str | Path) -> None:
         write_tables(task, summary, data / "comparison.md")
         for model, rows in results.items():
             name = model.lower()
-            draw_latent_space(task, model, read_rows(data / f"{name}_latent_space.csv"), figures / f"{name}_latent_space.png")
+            latent, picture = read_rows(data / f"{name}_latent_space.csv"), figures / f"{name}_latent_space.png"
+            if "class" in latent[0]:
+                draw_class_map(model, latent, picture)
+            else:
+                draw_latent_space(task, model, latent, picture)
             draw_lines(task, model, rows, "artificial", size, figures / f"{name}_artificial_noise.png")
             if task == "classification":
                 draw_lines(task, model, rows, "realistic", size, figures / f"{name}_cifar10c.png")

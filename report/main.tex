@@ -136,7 +136,7 @@ Table~\ref{tab:methods} shows the result. FID has the lowest error for every cla
 \begin{figure*}[t]
 \centering
 \includegraphics[width=0.8\textwidth]{classification_latent_space.png}
-\caption{Latent space of ResNet-18. Corrupted images drift away from the training data or collapse into a smaller region; FID rises and accuracy falls.}
+\caption{t-SNE map of the ResNet-18 latent space. Each grey island is one class of the training data; new images are blue if classified correctly and orange if not. Corrupted images leave the islands and collapse into a small region; FID rises and accuracy falls. FID is computed in the full latent space, not on the map.}
 \label{fig:latent}
 \end{figure*}
 
