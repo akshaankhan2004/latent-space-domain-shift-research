@@ -2,6 +2,7 @@
 
 * class balance      - samples of 50 or 100 images that cover only 1, 2 or 5 classes
 * uneven classes     - samples in which one class makes up 30%, 50% or 70% of the images
+                       (both also with the dispersion score of Xie et al., 2023)
 * sample size        - how FID itself reacts to the number of images
 * calibration images - how many labelled images the calibration needs
 * reference images   - how many training images are needed
@@ -32,11 +33,12 @@ from threadpoolctl import threadpool_limits
 from domain_shift.data.corruptions import ARTIFICIAL_NOISES
 from domain_shift.estimation import PerformanceEstimator
 from domain_shift.experiments.study import CifarData, StudyConfig, add_predictions, arrange, cifar_pools, write_csv
-from domain_shift.metrics.distribution import compute_distribution_stats, matrix_square_root
+from domain_shift.metrics.distribution import compute_dispersion, compute_distribution_stats, matrix_square_root
 from domain_shift.metrics.geometry import compute_pca_dimension, compute_twonn
 from domain_shift.utils import seed_everything
 
 MAIN_MODEL = "ResNet-18"
+CLASS_METHODS = ("fid", "matched_fid", "confidence", "dispersion", "dispersion_raw")
 
 
 @dataclass
@@ -88,6 +90,13 @@ def by_family(rows: list[dict], method: str = "fid", **wanted) -> dict[str, floa
     return {family: error(rows, method, family=family, **wanted) for family in ("artificial", "realistic")}
 
 
+def class_measures(pool: Pool, chosen: np.ndarray, estimator: PerformanceEstimator) -> dict[str, float]:
+    """Every measure that is compared on samples with few or uneven classes."""
+    features, predicted = pool.features[chosen], pool.predicted[chosen]
+    return {"fid": estimator.fid(features), "matched_fid": estimator.fid(features, predicted), "confidence": float(pool.confidence[chosen].mean()),
+            "dispersion": compute_dispersion(features, predicted), "dispersion_raw": compute_dispersion(features, predicted, normalise=False)}
+
+
 def class_balance(pools: list[Pool], estimator: PerformanceEstimator, config: StudyConfig, seed: int) -> tuple[list[dict], dict]:
     """Samples that cover only a few classes, with the usual and the class-matched FID."""
     jobs = []
@@ -104,12 +113,9 @@ def class_balance(pools: list[Pool], estimator: PerformanceEstimator, config: St
 
     def work(job: tuple) -> dict:
         pool, count, size, chosen, actual = job
-        features = pool.features[chosen]
-        return pool.row(size, chosen, actual, classes=count, fid=estimator.fid(features), matched_fid=estimator.fid(features, pool.predicted[chosen]),
-                        confidence=float(pool.confidence[chosen].mean()))
+        return pool.row(size, chosen, actual, classes=count, **class_measures(pool, chosen, estimator))
 
-    methods = ("fid", "matched_fid", "confidence")
-    rows = add_predictions(measure(work, jobs), methods)
+    rows = add_predictions(measure(work, jobs), CLASS_METHODS)
     clean = float(np.mean([pool.correct.mean() for pool in pools if pool.pool == "calibration" and pool.level == 0]))
     groups = defaultdict(list)
     for row in rows:
@@ -119,8 +125,9 @@ def class_balance(pools: list[Pool], estimator: PerformanceEstimator, config: St
         actual = np.array([row["actual"] for row in members])
         summary.setdefault(family, {}).setdefault(str(size), {})[str(count)] = {
             "subsets": len(members), "mean_actual": 100 * float(actual.mean()),
-            **{method: error(members, method) for method in methods},
+            **{method: error(members, method) for method in CLASS_METHODS},
             "matched_bias": 100 * float(np.mean([row["matched_fid_prediction"] - row["actual"] for row in members])),
+            "dispersion_bias": 100 * float(np.mean([row["dispersion_prediction"] - row["actual"] for row in members])),
             "labelled": 100 * float(np.mean([abs(row["subset_actual"] - row["actual"]) for row in members])),
             "no_change": 100 * float(np.abs(clean - actual).mean()),
         }
@@ -159,18 +166,18 @@ def uneven_classes(pools: list[Pool], estimator: PerformanceEstimator, config: S
 
     def work(job: tuple) -> dict:
         pool, size, share, chosen, actual = job
-        features = pool.features[chosen]
-        return pool.row(size, chosen, actual, share=share, fid=estimator.fid(features), matched_fid=estimator.fid(features, pool.predicted[chosen]),
-                        confidence=float(pool.confidence[chosen].mean()))
+        return pool.row(size, chosen, actual, share=share, **class_measures(pool, chosen, estimator))
 
-    methods = ("fid", "matched_fid", "confidence")
-    rows = add_predictions(measure(work, jobs), methods)
+    rows = add_predictions(measure(work, jobs), CLASS_METHODS)
     groups = defaultdict(list)
     for row in rows:
         groups[row["images"], row["share"]].append(row)
     summary: dict = {}
     for (size, share), members in groups.items():
-        summary.setdefault(str(size), {})[share] = {"subsets": len(members), **{method: error(members, method) for method in methods}, "gain": gain_interval(members, "matched_fid", "fid")}
+        summary.setdefault(str(size), {})[share] = {
+            "subsets": len(members), **{method: error(members, method) for method in CLASS_METHODS},
+            "gain": gain_interval(members, "matched_fid", "fid"), "gain_over_dispersion": gain_interval(members, "matched_fid", "dispersion"),
+        }
     return summary
 
 

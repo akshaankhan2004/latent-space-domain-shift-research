@@ -41,7 +41,7 @@ The model itself reacts to the shift: images from a shifted domain are mapped to
 \end{itemize}
 
 \section{Related Work}
-Deng and Zheng~\cite{deng2021} regress classifier accuracy on the Fr\'echet distance between a test set and the training set. Their test sets share the classes of the training data. We go further in four directions: samples of as few as 10 images, samples with only a few classes, regression, and a comparison with intrinsic dimension. Matching class proportions is an established idea: it has been used with pseudo-labels and another distance for domain adaptation~\cite{yan2017}, and to identify the type of a dataset shift~\cite{roschewitz2024}. We tried it as a variation on FID to estimate accuracy. Xie et al.~\cite{xie2023} predict accuracy from class separation, also for small, uneven and incomplete test sets; we did not compare with their score. Confidence-based estimators such as ATC~\cite{garg2022} threshold the softmax output, and Roschewitz and Glocker~\cite{roschewitz2023} add a distance check to them. AETTA~\cite{lee2024} uses the disagreement of dropout predictions during test-time adaptation. Chong and Forsyth~\cite{chong2020} show that FID is biased for finite samples, which matters here because our samples are very small. Intrinsic dimension of the last hidden layer has been linked to test accuracy~\cite{ansuini2019}, and persistent-homology dimension and magnitude to generalisation~\cite{birdal2021,andreeva2023}. This motivated our first experiments.
+Deng and Zheng~\cite{deng2021} regress classifier accuracy on the Fr\'echet distance between a test set and the training set. Their test sets share the classes of the training data. We go further in four directions: samples of as few as 10 images, samples with only a few classes, regression, and a comparison with intrinsic dimension. Matching class proportions is an established idea: it has been used with pseudo-labels and another distance for domain adaptation~\cite{yan2017}, and to identify the type of a dataset shift~\cite{roschewitz2024}. We tried it as a variation on FID to estimate accuracy. Xie et al.~\cite{xie2023} predict accuracy from class separation, also for small, uneven and incomplete test sets; Section~\ref{sec:further} compares both approaches. Confidence-based estimators such as ATC~\cite{garg2022} threshold the softmax output, and Roschewitz and Glocker~\cite{roschewitz2023} add a distance check to them. AETTA~\cite{lee2024} uses the disagreement of dropout predictions during test-time adaptation. Chong and Forsyth~\cite{chong2020} show that FID is biased for finite samples, which matters here because our samples are very small. Intrinsic dimension of the last hidden layer has been linked to test accuracy~\cite{ansuini2019}, and persistent-homology dimension and magnitude to generalisation~\cite{birdal2021,andreeva2023}. This motivated our first experiments.
 
 \section{Method}
 \label{sec:method}
@@ -144,7 +144,7 @@ Table~\ref{tab:methods} shows the result. FID has the lowest error for every cla
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=0.64\textwidth]{classification_cifar10c.png}
+\includegraphics[width=0.72\textwidth]{classification_cifar10c.png}
 \caption{Actual accuracy and the estimate from 100 unlabelled images for the 19 corruptions of CIFAR-10-C (ResNet-18). The calibration used artificial noise only.}
 \label{fig:cifar}
 \end{figure*}
@@ -243,6 +243,26 @@ CNN, 50 & 37.9 & \textbf{13.6} & 30.5 & \textbf{10.9} & \textbf{6.1} & 7.4 \\
 100 & 38.0 & \textbf{12.6} & 30.5 & \textbf{10.1} & \textbf{5.5} & 5.7 \\
 ANN, 50 & 23.8 & \textbf{17.5} & 13.2 & \textbf{11.2} & 2.2 & \textbf{1.9} \\
 100 & 23.7 & \textbf{16.9} & 13.4 & \textbf{10.6} & 2.0 & \textbf{1.7} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Another approach to uneven classes.} The dispersion score of Xie et al.~\cite{xie2023} needs no training data: it measures how far apart the predicted classes lie in latent space. We ran it on the same images and with the same kind of calibration curve. We normalised the features to unit length, because this made the score clearly more accurate here (4.8 instead of 9.6 points for a random mix of 100 images). Table~\ref{tab:dispersion} shows that the two approaches suit different samples. For a random mix they are close, and with 500 images the dispersion score is slightly better (3.0 against 3.3 points). When one class dominates or most classes are missing, class-matched FID stays closer to the true accuracy. With a single class there is nothing to separate, so the dispersion score is low even if the model works well, and it underestimates the accuracy by 32 points on average. The ANN is an exception: there, the two differ little unless one class makes up most of the sample. We used our own implementation and our calibration on artificial noise; Xie et al.\ report how well their score correlates with accuracy.
+
+\begin{table}[t]
+\centering\small
+\caption{Three estimates for uneven samples: 100 images from CIFAR-10-C, error in points, average of the four classifiers. Best value per row in bold.}
+\label{tab:dispersion}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Sample & FID & Matched & Dispersion\\
+\midrule
+Random mix & \textbf{3.5} & 3.6 & 4.8 \\
+One class 30\% & 5.7 & \textbf{4.5} & 6.5 \\
+One class 50\% & 11.4 & \textbf{6.6} & 11.9 \\
+One class 70\% & 18.8 & \textbf{9.1} & 21.8 \\
+Two classes only & 24.3 & \textbf{9.4} & 13.2 \\
+One class only & 33.4 & \textbf{12.8} & 37.3 \\
 \bottomrule
 \end{tabular}
 \end{table}

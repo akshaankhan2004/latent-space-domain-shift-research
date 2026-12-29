@@ -82,7 +82,7 @@ class StudyConfig:
     def quick(cls) -> "StudyConfig":
         return cls(noise_levels=6, subsets_per_condition=4, sweep_sizes=(25, 50, 200), sweep_subsets=3,
                    cifar_reference=1_000, cifar_pool=300, face_reference=300, face_pool=200,
-                   balance_sizes=(10, 20), balance_subsets=2, uneven_sizes=(5, 15), uneven_subsets=2, sample_sizes=(10, 50, 100), reference_sizes=(500,), calibration_sizes=(200, 300))
+                   balance_sizes=(10, 20), balance_subsets=2, uneven_sizes=(5, 20), uneven_subsets=2, sample_sizes=(10, 50, 100), reference_sizes=(500,), calibration_sizes=(200, 300))
 
 
 @dataclass

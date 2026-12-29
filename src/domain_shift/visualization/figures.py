@@ -17,7 +17,7 @@ import numpy as np
 
 INK, MUTED, GRID, AXIS, CLOUD = "#191919", "#666666", "#e7e7e7", "#c2c2c2", "#c9ccd1"
 AGE_RAMP = ("#dfe2e6", "#9ea3ab", "#33373d")
-BLUE, ORANGE, AQUA, YELLOW = "#257de0", "#f47230", "#00b894", "#f2a600"
+BLUE, ORANGE, AQUA, YELLOW, SLATE = "#257de0", "#f47230", "#00b894", "#f2a600", "#4b5563"
 NAMES = {
     "salt_and_pepper": "Salt-and-pepper", "clean": "Clean images", "jpeg_compression": "JPEG compression",
     "fid": "FID", "knn_distance": "KNN distance", "pca_spectrum": "PCA spectrum", "magnitude_dimension": "Magnitude Dimension",
@@ -370,6 +370,26 @@ def draw_uneven_classes(summary: dict, path: Path, share: str = "0.5") -> None:
             f"Bottom: one class makes up {float(share):.0%} of them.", [_line(BLUE, "FID"), _line(ORANGE, "Class-matched FID")])
 
 
+def draw_dispersion(uneven: dict, balance: dict, path: Path, size: str = "100") -> None:
+    """FID, class-matched FID and the dispersion score against the share of the most common class."""
+    methods = (("FID", "fid", BLUE, "o"), ("Class-matched FID", "matched_fid", ORANGE, "o"), ("Dispersion score", "dispersion", SLATE, "s"))
+    figure, axes = plt.subplots(1, len(uneven), figsize=(3.1 * len(uneven), 4.1), sharey=True, squeeze=False)
+    highest = 0.0
+    for axis, (model, sizes) in zip(axes[0], uneven.items()):
+        mixes = {"mixed": sizes[size]["random"], **{f"{float(share):.0%}": values for share, values in sizes[size].items() if share != "random"}, "100%": balance[model]["realistic"][size]["1"]}
+        for _, key, color, marker in methods:
+            values = [mix[key] for mix in mixes.values()]
+            axis.plot(range(len(mixes)), values, color=color, marker=marker, markersize=6, markeredgecolor="white")
+            highest = max(highest, *values)
+        axis.set_title(model)
+        axis.set_xticks(range(len(mixes)), mixes)
+        axis.set_xlabel("share of the most common class")
+    axes[0, 0].set_ylim(0, 1.06 * highest)
+    axes[0, 0].set_ylabel("average error (accuracy points)")
+    _finish(figure, path, "Class matching and the dispersion score on uneven classes", f"CIFAR-10-C, {size} unlabelled images. \"Mixed\" is a random mix of all classes; at 100% only one class is present.",
+            [plt.Line2D([], [], color=color, marker=marker, markersize=6, markeredgecolor="white", label=name) for name, _, color, marker in methods])
+
+
 def draw_one_class(rows: list[dict], example: dict, path: Path) -> None:
     """Why FID misreads a sample from one class."""
     points = {group: np.array([(float(row["x"]), float(row["y"])) for row in rows if row["group"] == group]) for group in ("other classes", "same class", "new images")}
@@ -431,7 +451,10 @@ def draw_further(folder: Path) -> None:
     if (data / "class_balance.json").exists():
         draw_class_balance(load("class_balance"), figures / "class_balance.png")
     if (data / "uneven_classes.json").exists():
-        draw_uneven_classes(load("uneven_classes"), figures / "uneven_classes.png")
+        uneven, balance = load("uneven_classes"), load("class_balance")
+        draw_uneven_classes(uneven, figures / "uneven_classes.png")
+        shared = set(next(iter(uneven.values()))) & set(next(iter(balance.values()))["realistic"])
+        draw_dispersion(uneven, balance, figures / "dispersion_score.png", max(shared, key=int))
     if (data / "dependencies.json").exists():
         example = load("one_class_example")
         draw_class_balance_estimates(read_rows(data / "class_balance_subsets.csv"), str(example["images"]), figures / "one_class_estimates.png")

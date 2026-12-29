@@ -1,4 +1,4 @@
-"""Mean, covariance and the Fréchet Inception Distance (FID)."""
+"""Mean, covariance, the Fréchet Inception Distance (FID) and the dispersion score."""
 
 from __future__ import annotations
 
@@ -60,3 +60,19 @@ def compute_fid(
     diff_squared = np.sum(diff**2)
     covmean = matrix_square_root(matrix_square_root(sigma1) @ sigma2 @ matrix_square_root(sigma1))
     return float(diff_squared + np.trace(sigma1) + np.trace(sigma2) - 2 * np.trace(covmean))
+
+
+def compute_dispersion(features: np.ndarray, predicted_classes: np.ndarray, normalise: bool = True) -> float:
+    """Dispersion score of Xie et al. (NeurIPS 2023): how far apart the predicted classes lie.
+
+    It needs no training data. ``normalise`` scales every feature vector to unit
+    length, which made the score more accurate in this study. If only one class is
+    predicted there is nothing to separate, and the score takes a very low value.
+    """
+    features = np.asarray(features, dtype=np.float64)
+    if normalise:
+        features = features / np.linalg.norm(features, axis=1, keepdims=True)
+    centre = features.mean(0)
+    groups = [features[predicted_classes == label] for label in np.unique(predicted_classes)]
+    between = sum(len(group) * np.sum((group.mean(0) - centre) ** 2) for group in groups)
+    return float(np.log(max(between, 1e-6) / max(len(groups) - 1, 1)))

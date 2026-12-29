@@ -3,7 +3,7 @@ import numpy as np
 from domain_shift.estimation import PerformanceEstimator
 from domain_shift.experiments.further import Pool, class_balance, gain_interval, uneven_classes
 from domain_shift.experiments.study import StudyConfig
-from domain_shift.visualization.figures import draw_uneven_classes
+from domain_shift.visualization.figures import draw_dispersion, draw_uneven_classes
 
 
 def make_pool(generator, centres, family, corruption, level, pool, shift):
@@ -48,6 +48,19 @@ def test_class_matching_helps_more_the_more_uneven_the_classes_are(tmp_path):
     assert summary["random"]["subsets"] == 5 * 4
     assert summary["0.7"]["fid"] > summary["0.5"]["fid"] > summary["random"]["fid"]
     assert summary["0.7"]["gain"][0] > summary["random"]["gain"][0] and summary["0.7"]["matched_fid"] < summary["0.7"]["fid"]
+
+
+def test_the_dispersion_score_works_for_all_classes_but_not_for_one(tmp_path):
+    pools, estimator = make_study()
+    config = StudyConfig(balance_sizes=(40,), balance_subsets=2, uneven_sizes=(40,), uneven_shares=(0.5, 0.7), uneven_subsets=4, subsets_per_condition=4)
+    balance = class_balance(pools, estimator, config, seed=0)[1]
+    uneven = uneven_classes(pools, estimator, config)
+    one, everything = balance["realistic"]["40"]["1"], balance["realistic"]["40"]["10"]
+    assert one["dispersion"] > 2 * one["matched_fid"] and one["dispersion"] > 2 * everything["dispersion"]
+    assert one["dispersion_bias"] < 0
+    assert uneven["40"]["0.7"]["gain_over_dispersion"][0] > uneven["40"]["random"]["gain_over_dispersion"][0]
+    draw_dispersion({"model": uneven}, {"model": balance}, tmp_path / "dispersion.png", size="40")
+    assert (tmp_path / "dispersion.png").stat().st_size > 10_000
 
 
 def test_the_gain_interval_contains_the_average_gain():

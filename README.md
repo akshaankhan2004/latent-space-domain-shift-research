@@ -169,6 +169,8 @@ Class matching helps all four classifiers. With one class, the model's own confi
 
 **What if no class is missing, but one is much more common?** Class matching helps here too. When one class makes up half of the images, it lowers the average error of the four classifiers from 11.4 to 6.6 points with 100 images, and from 13.4 to 10.5 with 10. For a random mix of all classes it brings no gain, so the usual FID is the better choice there.
 
+**Is there another way?** The [dispersion score](experiments/further_experiments/README.md#3-another-approach-the-dispersion-score) of Xie et al. (2023) needs no training data and measures how far apart the predicted classes lie. On the same images it comes close for a random mix (4.8 points against 3.6 for class-matched FID). It misses by 11.9 points when one class makes up half of the images, and by 37 when only one class is present.
+
 More in [further experiments](experiments/further_experiments/README.md): 200 labelled calibration images are almost as good as 5,000 (4.3 against 3.8 points), and one noise type already gives 4.0 points.
 
 ---
@@ -213,34 +215,14 @@ Tables for every model and all 19 corruptions: [classification](experiments/clas
 
 ---
 
-## 10. Run It
+## 10. Repository
 
-The first run downloads the datasets and the trained weights (about 3.5 GB), checks them, and runs every experiment. It uses an NVIDIA GPU if one is available and the CPU otherwise.
-
-```bash
-git clone https://github.com/akshaankhan2004/latent-space-domain-shift-research.git
-cd latent-space-domain-shift-research
-docker build -t domain-shift-research .
-```
-
-With an NVIDIA GPU ([Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) needed):
-
-```bash
-docker run --rm --init --gpus all -v "$PWD/data:/workspace/data" -v "$PWD/weights:/workspace/weights" -v "$PWD/experiments:/workspace/experiments" domain-shift-research
-```
-
-On the CPU:
-
-```bash
-docker run --rm --init -v "$PWD/data:/workspace/data" -v "$PWD/weights:/workspace/weights" -v "$PWD/experiments:/workspace/experiments" domain-shift-research
-```
-
-On a CPU the full run takes several hours. For a short check first, add `--quick --task classification --models ResNet-18` at the end (about 4 minutes on an Apple M1 Pro after the download). Without Docker (Python 3.11 or newer):
-
-```bash
-python -m venv .venv && source .venv/bin/activate
-python -m pip install -e ".[test]"
-python scripts/run_experiments.py
+```text
+experiments/      every experiment with its plots, data and a short explanation
+report/           the research report (PDF and LaTeX)
+src/domain_shift/ data, models, metrics, estimator, experiments, plots
+scripts/          run_experiments.py runs everything, download_data.py only downloads
+tests/            automated checks
 ```
 
 | Data and weights | Source |
@@ -260,16 +242,58 @@ estimator.calibrate(noisy_subsets, measured_accuracy)        # small labelled su
 estimator.predict(new_features)                              # a few unlabelled images
 ```
 
----
+**Install without Docker** (Python 3.11 or newer, from the folder of the cloned repository):
 
-## 11. Repository
-
-```text
-experiments/      every experiment with its plots, data and a short explanation
-report/           the research report (PDF and LaTeX)
-src/domain_shift/ data, models, metrics, estimator, experiments, plots
-scripts/          run_experiments.py runs everything, download_data.py only downloads
-tests/            automated checks
+```bash
+python -m venv .venv && source .venv/bin/activate
+python -m pip install -e ".[test]"
+python scripts/run_experiments.py
 ```
 
-**References.** CIFAR-10 (Krizhevsky, 2009); CIFAR-10-C (Hendrycks and Dietterich, ICLR 2019); UTKFace (Zhang et al., CVPR 2017); FID (Heusel et al., NeurIPS 2017). Deng and Zheng (CVPR 2021) relate Fréchet distance to classifier accuracy for test sets with the same classes as the training data. This project goes further to very small samples, samples with few classes, regression, and a comparison with intrinsic dimension. Matching class proportions is an established idea, used before with another distance (MMD) for domain adaptation (Yan et al., CVPR 2017) and for identifying dataset shift (Roschewitz et al., 2024); here it is tried as a variation on FID to estimate accuracy. Xie et al. (NeurIPS 2023) predict accuracy from class separation, also for small and uneven test sets; their score was not compared here.
+**References.** CIFAR-10 (Krizhevsky, 2009); CIFAR-10-C (Hendrycks and Dietterich, ICLR 2019); UTKFace (Zhang et al., CVPR 2017); FID (Heusel et al., NeurIPS 2017). Deng and Zheng (CVPR 2021) relate Fréchet distance to classifier accuracy for test sets with the same classes as the training data. This project goes further to very small samples, samples with few classes, regression, and a comparison with intrinsic dimension. Matching class proportions is an established idea, used before with another distance (MMD) for domain adaptation (Yan et al., CVPR 2017) and for identifying dataset shift (Roschewitz et al., 2024); here it is tried as a variation on FID to estimate accuracy. The dispersion score is by Xie et al. (NeurIPS 2023).
+
+---
+
+## 11. Install and Run with Docker
+
+Install [Docker](https://docs.docker.com/get-started/get-docker/) and [Git](https://git-scm.com/downloads), then run these commands in a terminal (macOS, Linux or Windows PowerShell).
+
+**1. Install the full repository:**
+
+```bash
+git clone https://github.com/akshaankhan2004/latent-space-domain-shift-research.git
+cd latent-space-domain-shift-research
+docker build -t domain-shift-research .
+```
+
+**2. Check the installation with a small run.** The first run also downloads the datasets and the trained weights (about 3.5 GB). After that, the check takes 4 to 6 minutes on an Apple M1 Pro.
+
+```bash
+docker run --rm --init -v "$PWD/data:/workspace/data" -v "$PWD/weights:/workspace/weights" -v "$PWD/experiments:/workspace/experiments" domain-shift-research --quick --task classification --models ResNet-18
+```
+
+**3. Run every experiment.** The results and plots are written to `experiments/`. On a CPU this takes several hours.
+
+```bash
+docker run --rm --init -v "$PWD/data:/workspace/data" -v "$PWD/weights:/workspace/weights" -v "$PWD/experiments:/workspace/experiments" domain-shift-research
+```
+
+With an NVIDIA GPU ([Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) needed):
+
+```bash
+docker run --rm --init --gpus all -v "$PWD/data:/workspace/data" -v "$PWD/weights:/workspace/weights" -v "$PWD/experiments:/workspace/experiments" domain-shift-research
+```
+
+**Other useful commands**
+
+Only download the datasets and weights:
+
+```bash
+docker run --rm --init --entrypoint python -v "$PWD/data:/workspace/data" -v "$PWD/weights:/workspace/weights" domain-shift-research scripts/download_data.py
+```
+
+Run the automated checks:
+
+```bash
+docker run --rm --init --entrypoint python domain-shift-research -m pytest -q
+```

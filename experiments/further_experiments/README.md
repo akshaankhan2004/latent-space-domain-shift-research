@@ -96,7 +96,31 @@ Often no class is missing, but one is much more common than the others. Here one
 
 Every model separately: [`uneven_classes.json`](data/uneven_classes.json).
 
-## 3. How FID reacts to 10, 50 or 100 images
+## 3. Another approach: the dispersion score
+
+Xie et al. (NeurIPS 2023) look at the same difficulty from another side. Their **dispersion score** measures how far apart the predicted classes lie in latent space, and it needs no training data. Here it is tested on the same images and with the same kind of calibration. The feature vectors are scaled to unit length, because the score was less accurate without this step (9.6 instead of 4.8 points for a random mix of 100 images).
+
+![FID, class-matched FID and dispersion score](figures/dispersion_score.png)
+
+| Sample of 100 images | FID | Class-matched FID | Dispersion score |
+|:--|--:|--:|--:|
+| Random mix of all classes | **3.5** | 3.6 | 4.8 |
+| One class is 30% | 5.7 | **4.5** | 6.5 |
+| One class is 50% | 11.4 | **6.6** | 11.9 |
+| One class is 70% | 18.8 | **9.1** | 21.8 |
+| Two classes only | 24.3 | **9.4** | 13.2 |
+| One class only | 33.4 | **12.8** | 37.3 |
+
+*CIFAR-10-C, average error of the four classifiers in accuracy points.*
+
+- The two approaches suit different samples. For a random mix they are close, and with 500 images the dispersion score is slightly better (3.0 against 3.3 points).
+- When one class dominates or most classes are missing, class matching stays closer to the true accuracy. With one class at 50%, it is clearly better in 19 of 28 combinations of model and number of images and clearly worse in none. For a random mix it is clearly better in 10 and clearly worse in 2.
+- With a single class there is nothing to separate. The dispersion score is then low even if the model works well, and it underestimates the accuracy by 32 points on average.
+- For the ANN, the two differ little unless one class makes up most of the sample.
+
+The score follows the formula of the paper. The authors report how well it correlates with accuracy, while this study turns it into an accuracy estimate with a calibration on artificial noise.
+
+## 4. How FID reacts to 10, 50 or 100 images
 
 | Number of images | 10 | 25 | 50 | 100 | 200 | 500 | 1,000 |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -108,7 +132,7 @@ FID is too high when there are few images, even on clean data. Below about 200 i
 
 ![FID by number of images](figures/sample_size.png)
 
-## 4. What the calibration needs
+## 5. What the calibration needs
 
 | Labelled calibration images | 200 | 500 | 1,000 | 2,000 | 5,000 |
 |:--|--:|--:|--:|--:|--:|
@@ -126,7 +150,7 @@ FID is too high when there are few images, even on clean data. Below about 200 i
 
 ![What the calibration needs](figures/calibration_needs.png)
 
-## 5. Which parts of the method matter
+## 6. Which parts of the method matter
 
 | Distance | ResNet-18 | ResNet-10 | CNN | ANN | Average |
 |:--|--:|--:|--:|--:|--:|
@@ -145,7 +169,7 @@ For ResNet-18, the kind of curve matters more. FID keeps growing under strong no
 | straight line | 21.8 | 12.7 |
 | straight line in logit space | 12.0 | 9.7 |
 
-## 6. Intrinsic dimension with more images
+## 7. Intrinsic dimension with more images
 
 | Error on CIFAR-10-C by number of images | 50 | 100 | 500 | 1,000 |
 |:--|--:|--:|--:|--:|
@@ -155,7 +179,7 @@ For ResNet-18, the kind of curve matters more. FID keeps growing under strong no
 
 ![Intrinsic dimension by number of images](figures/intrinsic_dimension.png)
 
-## 7. A case where the estimate does not hold: realistic corruptions of faces
+## 8. A case where the estimate does not hold: realistic corruptions of faces
 
 The age model (ResNet-18-like) was calibrated on artificial noise and tested on blur, compression, brightness and contrast, 100 images per estimate. These numbers are on a different scale from the artificial-noise results and are kept apart from them.
 
