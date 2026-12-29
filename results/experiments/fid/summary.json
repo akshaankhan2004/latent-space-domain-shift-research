@@ -1,0 +1,8 @@
+{
+  "held_out_mae_percentage": {
+    "gaussian": 3.1766925517593982,
+    "uniform": 4.988291471610992,
+    "salt_and_pepper": 7.520820878737782,
+    "speckle": 4.429090568949467
+  }
+}

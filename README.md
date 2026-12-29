@@ -4,6 +4,10 @@ Research code developed under the guidance of **Prof. Abhirup Ghosh, University 
 
 This project asks whether a model's latent-space distribution shift can estimate its performance on shifted data without retraining the model.
 
+## Why this is useful
+
+Labels are often unavailable when a deployed model encounters a new domain. A calibrated latent-space metric gives a fast warning that expected accuracy or regression quality is falling, using only the incoming inputs and the model's saved representation. This can support monitoring, dataset triage, and decisions about when labeled evaluation or adaptation is needed. The calibration itself is learned from labeled source-domain experiments; it is not a claim that labels are never needed.
+
 ## Research question
 
 Can Frechet Inception Distance (FID), measured between clean and shifted penultimate-layer features, predict classification accuracy and regression error as corruption increases?
@@ -16,7 +20,7 @@ Can Frechet Inception Distance (FID), measured between clean and shifted penulti
 - Compute FID against the clean feature distribution and measure accuracy.
 - Fit a degree-one FID calibration on alternating levels and evaluate it on held-out levels.
 
-The wider study also investigated 2NN/PHDim/PCA-style geometry, MMD, Wasserstein distance, k-nearest-neighbour distances, and regression MSE. Those are retained as experiments; FID is the final headline result because it gives the clearest relationship in the completed saved-weight evaluation.
+The wider study also investigates 2NN, PHDim, PCA spectrum dimension, MMD, and Wasserstein distance. These are organized under [`results/experiments/`](results/experiments/); FID remains the only headline figure here.
 
 ## Main finding
 
@@ -26,29 +30,35 @@ FID increases as the input distribution moves away from the clean domain, while 
 
 The figure follows the research-note format: observed points, a degree-one regression line, the fitted equation, R², and prediction error. The exact records and summary are in [`results/metrics/`](results/metrics/).
 
-## Classification and regression outputs
+### What the 800 points in the earlier plot mean
 
-The supporting plots show actual performance and FID-based prediction against noise level from 0 to 1. Accuracy is used for classification; error means MSE for regression.
+That earlier notebook plot is not an 800-point CIFAR-10 test set. It pooled **800 evaluated noisy subsets** from the artificial-noise calibration experiment: each point is one subset/noise-type/noise-level measurement with one FID value and one measured accuracy. The notebook then removed outliers using an IQR rule; in the shown run, all 800 remained. It fitted `logit(accuracy)` against FID, so the plot is a pooled calibration relationship rather than the 11-point final Gaussian sweep used here.
 
-### Classification accuracy
+## Method comparison
 
-| Noise type | Plot |
-|---|---|
-| Gaussian | ![Gaussian classification accuracy](results/experiments/figures/gaussian/accuracy.png) |
-| Uniform | ![Uniform classification accuracy](results/experiments/figures/uniform/accuracy.png) |
-| Salt and pepper | ![Salt and pepper classification accuracy](results/experiments/figures/salt_and_pepper/accuracy.png) |
-| Speckle | ![Speckle classification accuracy](results/experiments/figures/speckle/accuracy.png) |
+The table reports held-out classification prediction MAE from the committed 11-level comparison sweep. Regression MAE is in the original MSE units from the completed 400-row ResNet-18 notebook regression; only FID has a saved regression metric series, so the other regression cells remain `N/A` rather than being inferred.
 
-### Regression error
+| Method | Gaussian classification MAE (%) | Uniform classification MAE (%) | Salt-and-pepper classification MAE (%) | Speckle classification MAE (%) | Regression MSE MAE |
+|---|---:|---:|---:|---:|---:|
+| FID | 3.18 | 4.99 | 7.52 | 4.43 | 52.51 |
+| Wasserstein | 4.77 | 5.84 | 2.96 | 9.23 | N/A |
+| MMD | 20.08 | 23.55 | 7.04 | 21.36 | N/A |
+| 2NN | 19.66 | 47.39 | 18.84 | 30.13 | N/A |
+| PHDim | 43.59 | 17.64 | 12.20 | 25.36 | N/A |
+| PCA spectrum | 7.31 | 7.88 | 11.59 | 22.48 | N/A |
 
-The regression figures use the completed ResNet-18 notebook outputs supplied with the project and plot actual MSE against FID-predicted MSE for each corruption type.
+Run every classification methodology and regenerate the table and per-method plots with:
 
-| Noise type | Plot |
-|---|---|
-| Gaussian | ![Gaussian regression error](results/experiments/figures/gaussian/error.png) |
-| Uniform | ![Uniform regression error](results/experiments/figures/uniform/error.png) |
-| Salt and pepper | ![Salt and pepper regression error](results/experiments/figures/salt_and_pepper/error.png) |
-| Speckle | ![Speckle regression error](results/experiments/figures/speckle/error.png) |
+```bash
+python scripts/run_experiments.py \
+  --checkpoint weights_for_google_drive/Resnet18_CIFAR10_88.88%.pth \
+  --data-root data/cifar10 --noise-points 11 --noise-images 500 \
+  --geometry-images 100 --device auto
+```
+
+Each methodology has its own folder with raw results, a summary, and one actual-versus-predicted plot per noise type. The comparison outputs are in [`results/experiments/`](results/experiments/).
+
+The existing regression notebook contains FID/MSE rows, but not the latent feature arrays needed to calculate the other five metrics. This repository therefore does not claim regression comparison numbers that cannot be recomputed from saved data.
 
 ## Reproduce the final result
 
@@ -82,15 +92,31 @@ docker run --rm --platform linux/amd64 \
 
 The code selects CUDA, then Apple MPS, then CPU when `--device auto` is used. Docker defaults to CPU for portability.
 
+To run all six classification methodologies in one pass inside Docker, use the same checkpoint and mounts with:
+
+```bash
+docker run --rm --platform linux/amd64 \
+  -v "$PWD/data:/workspace/data" \
+  -v "$PWD/results:/workspace/results" \
+  -v "$PWD/weights_for_google_drive:/workspace/weights_for_google_drive" \
+  domain-shift-research:local \
+  python scripts/run_experiments.py \
+    --checkpoint /workspace/weights_for_google_drive/Resnet18_CIFAR10_88.88%.pth \
+    --data-root /workspace/data/cifar10 --output-dir /workspace/results/experiments \
+    --noise-points 11 --noise-images 500 --geometry-images 100 --device auto
+```
+
 ## Repository layout
 
 ```text
 src/domain_shift/                    Core data, model, feature, and metric code
 scripts/run_fid_noise_experiment.py  Final FID sweep
-scripts/plot_fid_results.py          Research-style FID regression plot
+scripts/run_experiments.py            All classification methodology sweeps
+scripts/plot_fid_results.py           Research-style FID regression plot
 results/metrics/                     Final JSONL, CSV, and summary
 results/figures/                     Final headline figure
-results/experiments/                 Supporting classification and regression outputs
+results/experiments/<method>/        Per-method results and plots
+results/experiments/comparison.*     Cross-method MAE table
 weights_for_google_drive/            Weight manifest; binaries stay out of Git
 tests/                               Deterministic metric tests
 ```

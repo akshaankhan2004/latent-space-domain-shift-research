@@ -1,1 +1,0 @@
-{"domain": "cifar10_test", "model": "resnet18", "checkpoint": "original_source/Research-Akshaan/Classification/weights/Resnet18_CIFAR10_88.88%.pth", "seed": 0, "accuracy": 0.877, "fid": 7.73070496506989e-12, "mmd": 0.0, "wasserstein": 2.78041453115716e-06, "n_samples": 10000}
