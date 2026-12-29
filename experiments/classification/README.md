@@ -52,6 +52,8 @@ Every corruption separately: [`comparison.md`](data/comparison.md).
 
 ## ANN
 
+The ANN is less accurate, but noise hardly changes its features: most corrupted images stay among the training images, and both FID and accuracy move little. Fog and low contrast are the exceptions.
+
 ![Latent space](figures/ann_latent_space.png)
 ![Artificial noise](figures/ann_artificial_noise.png)
 ![CIFAR-10-C](figures/ann_cifar10c.png)

@@ -82,7 +82,7 @@ The first idea was that corruption changes the **intrinsic dimension** of the la
 
 Each grey island is one class of the training data. The coloured points are 100 new images: blue if the model classifies them correctly, orange if not.
 
-![Latent space of ResNet-18 for clean, noisy and CIFAR-10-C images](experiments/classification/figures/resnet-18_latent_space.png)
+![t-SNE map of the ResNet-18 latent space for clean, noisy and CIFAR-10-C images](experiments/classification/figures/resnet-18_latent_space.png)
 
 Clean images land on the islands of the training data. As corruption grows, the images leave the islands and collapse into one small region, and accuracy falls with them. The same happens in the full latent space with its 512 dimensions: for clean images, 95% of the 10 nearest neighbours are training images; under the strongest noise, 0%.
 
@@ -122,9 +122,11 @@ The estimate follows the actual accuracy as noise increases, although the noise 
 
 ### Regression
 
-The same method estimates the error of a model that predicts age from a face. Again, distance and error grow together.
+The same method estimates the error of a model that predicts age from a face. Here the training faces form a line from young to old. Clean faces lie along the whole line. Noise pushes them towards the old end, so the model takes them for older people: under the strongest Gaussian noise, the mean estimated age of the 100 faces shown rises from 33 to 77 years, although their true mean age is 34.
 
-![Latent space of the age model](experiments/regression/figures/resnet-18-like_latent_space.png)
+![t-SNE map of the latent space of the age model](experiments/regression/figures/resnet-18-like_latent_space.png)
+
+Again, distance and error grow together:
 
 ![FID against MSE for two age models](experiments/regression/figures/fid_vs_performance.png)
 

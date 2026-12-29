@@ -26,15 +26,16 @@ from pathlib import Path
 
 import numpy as np
 import torch
-from sklearn.decomposition import PCA
 from threadpoolctl import threadpool_limits
 
 from domain_shift.data.corruptions import ARTIFICIAL_NOISES
 from domain_shift.estimation import PerformanceEstimator
-from domain_shift.experiments.study import MAIN_MODEL, CifarData, StudyConfig, add_predictions, cifar_pools, write_csv
+from domain_shift.experiments.study import CifarData, StudyConfig, add_predictions, arrange, cifar_pools, write_csv
 from domain_shift.metrics.distribution import compute_distribution_stats, matrix_square_root
 from domain_shift.metrics.geometry import compute_pca_dimension, compute_twonn
 from domain_shift.utils import seed_everything
+
+MAIN_MODEL = "ResNet-18"
 
 
 @dataclass
@@ -130,9 +131,9 @@ def one_class_example(pools: list[Pool], reference: np.ndarray, labels: np.ndarr
     clean = next(pool for pool in pools if pool.pool == "target" and pool.level == 0)
     chosen = np.flatnonzero(clean.labels == 1)[:size]
     features = clean.features[chosen].astype(np.float64)
-    projection = PCA(n_components=2, random_state=0).fit(reference)
-    rows = [{"group": "same class" if label == 1 else "other classes", "x": float(x), "y": float(y)} for (x, y), label in zip(projection.transform(reference[:2000]), labels)]
-    rows += [{"group": "new images", "x": float(x), "y": float(y)} for x, y in projection.transform(features)]
+    known, new = arrange([reference[:2000], features], seed=0)
+    rows = [{"group": "same class" if label == 1 else "other classes", "x": float(x), "y": float(y)} for (x, y), label in zip(known, labels)]
+    rows += [{"group": "new images", "x": float(x), "y": float(y)} for x, y in new]
     everything = np.sort(np.random.default_rng(0).choice(len(clean.features), size, replace=False))
     return rows, {"fid": estimator.fid(features), "matched_fid": estimator.fid(features, clean.predicted[chosen]), "all_classes_fid": estimator.fid(clean.features[everything]),
                   "actual": 100 * float(clean.correct[clean.labels == 1].mean()), "images": size}

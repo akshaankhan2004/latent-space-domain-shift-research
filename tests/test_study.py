@@ -3,7 +3,8 @@ import copy
 import numpy as np
 
 from domain_shift.data.corruptions import ARTIFICIAL_NOISES
-from domain_shift.experiments.study import Condition, StudyConfig, add_predictions, embed_classes, measure_subsets, summarise
+from domain_shift.experiments.study import Condition, StudyConfig, add_predictions, embed, measure_subsets, summarise, write_csv
+from domain_shift.visualization.figures import draw_latent_space, read_rows
 
 
 def make_rows():
@@ -64,10 +65,23 @@ def test_the_latent_map_separates_shifted_images_from_the_training_classes():
     training = centres[labels] + generator.normal(size=(240, 60))
 
     def images(shift):
-        return centres[generator.integers(0, 4, 40)] + shift + generator.normal(size=(40, 60)), np.ones(40)
+        return centres[generator.integers(0, 4, 40)] + shift + generator.normal(size=(40, 60)), 0.8, {"correct": np.ones(40)}
 
-    rows = embed_classes(training, np.array(list("abcd"))[labels], [("clean", 0.0, images(0)), ("gaussian", 1.0, images(8))], 30, 0)
+    rows = embed(training, {"class": np.array(list("abcd"))[labels]}, [("clean", 0.0, *images(0)), ("gaussian", 1.0, *images(8))], 30, 0)
     clean, noisy = ([row for row in rows if row["corruption"] == name] for name in ("clean", "gaussian"))
     assert len(rows) == 240 + 30 + 30 and {row["class"] for row in rows[:240]} == set("abcd")
     assert clean[0]["training_neighbours"] > 0.7 and noisy[0]["training_neighbours"] < 0.1
     assert noisy[0]["fid"] > 10 * clean[0]["fid"]
+
+
+def test_the_latent_map_is_drawn_for_both_tasks(tmp_path):
+    generator = np.random.default_rng(0)
+    reference, new = generator.normal(size=(200, 8)), generator.normal(size=(20, 8)) + 3
+    ages, classes = np.linspace(1, 90, 200), np.array(list("ab") * 100)
+    known = {"classification": {"class": classes}, "regression": {"age": ages}}
+    each = {"classification": {"correct": np.ones(20)}, "regression": {"age": ages[:20], "predicted": ages[:20] + 30}}
+    for task in known:
+        rows = embed(reference, known[task], [("clean", 0.0, reference[:20], 0.9, each[task]), ("gaussian", 1.0, new, 0.2, each[task])], 20, 0)
+        write_csv(tmp_path / f"{task}.csv", rows)
+        draw_latent_space(task, "model", read_rows(tmp_path / f"{task}.csv"), tmp_path / f"{task}.png")
+        assert (tmp_path / f"{task}.png").stat().st_size > 10_000

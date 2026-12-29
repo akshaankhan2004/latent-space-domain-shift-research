@@ -26,10 +26,14 @@ Every noise separately: [`comparison.md`](data/comparison.md).
 
 ## ResNet-18-like
 
+The training faces form a line from young to old. Noise pushes new faces towards the old end: under the strongest Gaussian noise, their mean estimated age rises from 33 to 77 years, although their true mean age is 34.
+
 ![Latent space](figures/resnet-18-like_latent_space.png)
 ![Artificial noise](figures/resnet-18-like_artificial_noise.png)
 
 ## ResNet-10-like
+
+This small network orders the ages less clearly. The map also shows why FID fails for it: from Gaussian noise level 0.4 to 1, the faces leave the training data almost completely and FID rises from 62 to 305, but the MSE falls from 1,863 to 600.
 
 ![Latent space](figures/resnet-10-like_latent_space.png)
 ![Artificial noise](figures/resnet-10-like_artificial_noise.png)

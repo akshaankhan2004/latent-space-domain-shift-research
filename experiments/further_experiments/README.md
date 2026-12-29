@@ -4,7 +4,7 @@ All experiments use CIFAR-10 and CIFAR-10-C, small unlabelled samples, and corru
 
 ## 1. Images from only one or two classes
 
-A sample of 50 or 100 images from one class is small **and** biased. The usual FID fails here, because it compares one class with training data of all ten. Clean car images already look like a strong shift:
+A sample of 50 or 100 images from one class is small **and** biased. The usual FID fails here, because it compares one class with training data of all ten. Clean car images already look like a strong shift. They lie where the training images of cars lie, but far from the average of all ten classes:
 
 ![One class in latent space](figures/one_class_latent_space.png)
 

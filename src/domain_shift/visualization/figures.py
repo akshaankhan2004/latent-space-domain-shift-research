@@ -9,12 +9,14 @@ from pathlib import Path
 import matplotlib
 
 matplotlib.use("Agg")
+import matplotlib.colors
 import matplotlib.patheffects
 import matplotlib.pyplot as plt
 import matplotlib.ticker
 import numpy as np
 
 INK, MUTED, GRID, AXIS, CLOUD = "#191919", "#666666", "#e7e7e7", "#c2c2c2", "#c9ccd1"
+AGE_RAMP = ("#dfe2e6", "#9ea3ab", "#33373d")
 BLUE, ORANGE, AQUA, YELLOW = "#257de0", "#f47230", "#00b894", "#f2a600"
 NAMES = {
     "salt_and_pepper": "Salt-and-pepper", "clean": "Clean images", "jpeg_compression": "JPEG compression",
@@ -96,57 +98,56 @@ def _describe_panel(axis, task: str, name: str, level: float, group: list[dict])
     axis.text(0, 1.03, f"FID {_number(group[0]['fid'])}  ·  {performance}", transform=axis.transAxes, color=MUTED, fontsize=9.5)
 
 
-def draw_class_map(model: str, rows: list[dict], path: Path) -> None:
-    """Show on one t-SNE map how corrupted images leave the classes of the training data."""
-    training = [row for row in rows if row["corruption"] == "training"]
-    cloud, classes = np.array([(row["x"], row["y"]) for row in training]), np.array([row["class"] for row in training])
-    groups = _shown_groups(rows)
-    figure, axes = plt.subplots(2, 4, figsize=(12, 7.1), sharex=True, sharey=True)
-    for axis, ((name, level), group) in zip(axes.flat, groups.items()):
-        axis.scatter(*cloud.T, s=7, color=CLOUD, linewidths=0)
-        points = np.array([(row["x"], row["y"]) for row in group])
-        axis.scatter(*points.T, s=26, color=[BLUE if row["correct"] else ORANGE for row in group], edgecolors="white", linewidths=0.6)
-        _describe_panel(axis, "classification", name, level, group)
-        axis.set(xticks=[], yticks=[])
-        axis.margins(0.05, 0.08)
-        axis.grid(False)
-    for name in dict.fromkeys(classes):
-        middle, top = np.median(cloud[classes == name, 0]), np.percentile(cloud[classes == name, 1], 97)
-        axes[0, 0].annotate(name, (middle, top), xytext=(0, 3), textcoords="offset points", ha="center", fontsize=9, color=INK,
-                            path_effects=[matplotlib.patheffects.withStroke(linewidth=2.5, foreground="white")])
-    new_images = len(next(iter(groups.values())))
-    _finish(figure, path, "Corrupted images leave the classes of the training data",
-            f"t-SNE map of the {model} latent space. Each grey island is one class of the training data.",
-            [_dot(CLOUD, f"{len(training):,} training images"), _dot(BLUE, f"{new_images} new images: classified correctly"), _dot(ORANGE, "classified wrongly")])
+def _same_class_neighbours(cloud: np.ndarray, classes: np.ndarray) -> float:
+    """How often the 10 nearest training images on the map share the class."""
+    distances = ((cloud[:, None] - cloud[None]) ** 2).sum(2)
+    nearest = np.argsort(distances, axis=1)[:, 1:11]
+    return float((classes[nearest] == classes[:, None]).mean())
+
+
+def _name_places(axis, cloud: np.ndarray, groups: dict[str, np.ndarray]) -> None:
+    """Write the name of each group of training images above its densest part."""
+    for name, members in groups.items():
+        points = cloud[members]
+        distances = np.linalg.norm(points[:, None] - points[None], axis=2)
+        near = distances[np.sort(distances, axis=1)[:, len(points) // 3].argmin()]
+        core = points[near <= 1.3 * np.quantile(near, 0.4)]
+        axis.annotate(name, (np.median(core[:, 0]), core[:, 1].max()), xytext=(0, 1), textcoords="offset points", ha="center", fontsize=9, color=INK,
+                      path_effects=[matplotlib.patheffects.withStroke(linewidth=2.5, foreground="white")])
 
 
 def draw_latent_space(task: str, model: str, rows: list[dict], path: Path) -> None:
-    """Show 100 shifted images against the training data, one panel per corruption."""
-    training = np.array([(row["x"], row["y"]) for row in rows if row["corruption"] == "training"])
-    groups = _shown_groups(rows)
-    everything = np.array([(row["x"], row["y"]) for row in rows])
-    low, high = everything.min(0), everything.max(0)
-    margin = 0.04 * (high - low)
-    new_images = len(next(iter(groups.values())))
-    figure, axes = plt.subplots(2, 4, figsize=(12, 6.7), sharex=True, sharey=True)
+    """Show on one t-SNE map where corrupted images lie among the training images."""
+    training, groups = [row for row in rows if row["corruption"] == "training"], _shown_groups(rows)
+    cloud, size = np.array([(row["x"], row["y"]) for row in training]), len(next(iter(groups.values())))
+    if task == "classification":
+        classes = np.array([row["class"] for row in training])
+        color, good = CLOUD, lambda row: row["correct"] > 0
+        together = _same_class_neighbours(cloud, classes)
+        names = {name: classes == name for name in dict.fromkeys(classes)} if together > 0.5 else {}
+        stay = np.median([group[0]["training_neighbours"] for (name, _), group in groups.items() if name != "clean"]) > 0.5
+        title = "Most corrupted images stay among the training images of this model" if stay else "Corrupted images leave the classes of the training data"
+        subtitle = ("Each grey island is one class of the training data." if together > 0.9 else "The names mark the classes of the training data." if names
+                    else "This model separates the classes poorly, so they form no islands.")
+        legend = [_dot(CLOUD, f"{len(training):,} training images"), _dot(BLUE, f"{size} new images: classified correctly"), _dot(ORANGE, "classified wrongly")]
+    else:
+        ages = np.array([row["age"] for row in training])
+        ramp = matplotlib.colors.LinearSegmentedColormap.from_list("age", AGE_RAMP)
+        color, good = ramp(np.clip(ages / 90, 0, 1)), lambda row: abs(row["predicted"] - row["age"]) <= 10
+        names = {"young": ages <= np.quantile(ages, 0.05), "old": ages >= np.quantile(ages, 0.97)}
+        title = "Noise moves faces towards the old end of the latent space"
+        subtitle = "Training images run from light (young) to dark (old)."
+        legend = [_dot(ramp(0.45), f"{len(training):,} training images"), _dot(BLUE, f"{size} new images: age estimated within 10 years"), _dot(ORANGE, "more than 10 years off")]
+    figure, axes = plt.subplots(2, 4, figsize=(12, 7.1), sharex=True, sharey=True)
     for axis, ((name, level), group) in zip(axes.flat, groups.items()):
-        points = np.array([(row["x"], row["y"]) for row in group])
-        axis.scatter(*training.T, s=7, color=CLOUD, linewidths=0)
-        axis.scatter(*points.T, s=26, color=BLUE, edgecolors="white", linewidths=0.6)
-        start, end = training.mean(0), points.mean(0)
-        axis.annotate("", end, start, arrowprops={"arrowstyle": "-|>", "color": INK, "linewidth": 1.8, "shrinkA": 0, "shrinkB": 0})
+        axis.scatter(*cloud.T, s=7, color=color, linewidths=0)
+        axis.scatter([row["x"] for row in group], [row["y"] for row in group], s=26, color=[BLUE if good(row) else ORANGE for row in group], edgecolors="white", linewidths=0.6)
         _describe_panel(axis, task, name, level, group)
-        axis.set(xlim=(low[0] - margin[0], high[0] + margin[0]), ylim=(low[1] - margin[1], high[1] + margin[1]), xticks=[], yticks=[])
+        axis.set(xticks=[], yticks=[])
+        axis.margins(0.05, 0.08)
         axis.grid(False)
-    for axis in axes.flat[len(groups):]:
-        axis.axis("off")
-    for axis in axes[-1]:
-        axis.set_xlabel("latent direction 1")
-    for axis in axes[:, 0]:
-        axis.set_ylabel("latent direction 2")
-    _finish(figure, path, "Corrupted images move away from the training data in latent space",
-            f"{model} features projected on the two main directions (PCA) of the training data. Arrow: from the training mean to the mean of the {new_images} new images.",
-            [_dot(CLOUD, f"{len(training):,} training images"), _dot(BLUE, f"{new_images} new images")])
+    _name_places(axes[0, 0], cloud, names)
+    _finish(figure, path, title, f"t-SNE map of the {model} latent space. {subtitle}", legend)
 
 
 def draw_scatter(task: str, results: dict[str, list[dict]], size: int, path: Path) -> None:
@@ -356,10 +357,9 @@ def draw_one_class(rows: list[dict], example: dict, path: Path) -> None:
         axis.scatter(*points["same class"].T, s=9 if key == "matched_fid" else 7, color=YELLOW if key == "matched_fid" else CLOUD, linewidths=0)
         axis.scatter(*points["new images"].T, s=26, color=BLUE, edgecolors="white", linewidths=0.6)
         axis.set_title(f"{title}: FID {example[key]:.0f}")
-        axis.set(xlabel="latent direction 1", xticks=[], yticks=[])
+        axis.set(xticks=[], yticks=[])
         axis.grid(False)
-    axes[0].set_ylabel("latent direction 2")
-    _finish(figure, path, "Clean images of one class look shifted, although nothing is corrupted", f"{example['images']} clean images of cars. {example['images']} clean images of all classes have an FID of {example['all_classes_fid']:.0f}.",
+    _finish(figure, path, "Clean images of one class look shifted, although nothing is corrupted", f"t-SNE map with {example['images']} clean images of cars. {example['images']} clean images of all classes have an FID of {example['all_classes_fid']:.0f}.",
             [_dot(CLOUD, "Training images"), _dot(YELLOW, "Training images of the same class"), _dot(BLUE, "New images")])
 
 
@@ -436,11 +436,7 @@ def draw_all(output: str | Path) -> None:
         write_tables(task, summary, data / "comparison.md")
         for model, rows in results.items():
             name = model.lower()
-            latent, picture = read_rows(data / f"{name}_latent_space.csv"), figures / f"{name}_latent_space.png"
-            if "class" in latent[0]:
-                draw_class_map(model, latent, picture)
-            else:
-                draw_latent_space(task, model, latent, picture)
+            draw_latent_space(task, model, read_rows(data / f"{name}_latent_space.csv"), figures / f"{name}_latent_space.png")
             draw_lines(task, model, rows, "artificial", size, figures / f"{name}_artificial_noise.png")
             if task == "classification":
                 draw_lines(task, model, rows, "realistic", size, figures / f"{name}_cifar10c.png")
