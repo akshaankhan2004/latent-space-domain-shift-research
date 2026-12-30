@@ -171,9 +171,9 @@ Class matching helps all four classifiers. With one class, the model's own confi
 
 **What if no class is missing, but one is much more common?** Class matching helps here too. When one class makes up half of the images, it lowers the average error of the four classifiers from 11.4 to 6.6 points with 100 images, and from 13.4 to 10.5 with 10. For a random mix of all classes it brings no gain, so the usual FID is the better choice there.
 
-**Why does class matching work?** The [Class-Matched FID Proof (PDF)](class_matched_fid_proof/class_matched_fid_proof.pdf) explains the results of this section. The usual FID measures two things at once, the different class mix and the corruption. Class matching removes the class mix. If the class shares are known, this is exact for clean images and for a corruption that moves all classes equally.
+**Why does class matching work?** The [Class-Matched FID: Mathematical Result (PDF)](class_matched_fid_mathematical_result/class_matched_fid_mathematical_result.pdf) explains the results of this section. The usual FID measures two things at once, the different class mix and the corruption. Class matching removes the class mix. If the class shares are known, this is exact for clean images and for a corruption that moves all classes equally.
 
-| Result of the proof | Where it shows up in the experiments |
+| Mathematical result | Where it shows up in the experiments |
 |:--|:--|
 | The class mix alone raises the usual FID, even for clean images | 100 clean images of cars (ResNet-18): FID of 419 instead of 67 |
 | Class matching removes this extra distance | One class only (ResNet-18): error of 9 instead of 34 points. One class at 50% (average of four classifiers): 6.6 instead of 11.4 |
@@ -229,12 +229,12 @@ Tables for every model and all 19 corruptions: [classification](experiments/clas
 ## 10. Repository
 
 ```text
-experiments/              every experiment with its plots, data and a short explanation
-report/                   the research report (PDF and LaTeX)
-class_matched_fid_proof/  why class-matched FID works: problem statement and proof (PDF)
-src/domain_shift/         data, models, metrics, estimator, experiments, plots
-scripts/                  run_experiments.py runs everything, download_data.py only downloads
-tests/                    automated checks
+experiments/                            every experiment with its plots, data and a short explanation
+report/                                 the research report (PDF and LaTeX)
+class_matched_fid_mathematical_result/  why class-matched FID works: the mathematical result (PDF)
+src/domain_shift/                       data, models, metrics, estimator, experiments, plots
+scripts/                                run_experiments.py runs everything, download_data.py only downloads
+tests/                                  automated checks
 ```
 
 | Data and weights | Source |
